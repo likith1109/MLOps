@@ -31,7 +31,7 @@ def app(settings: Settings) -> AppTest:
 
 def practice(app: AppTest) -> AppTest:
     """Navigate into the answer workflow."""
-    return app.radio(key="navigation").set_value("Practice").run()
+    return app.button(key="nav_practice").click().run()
 
 
 def test_bank_and_home(app: AppTest, settings: Settings) -> None:
@@ -40,7 +40,8 @@ def test_bank_and_home(app: AppTest, settings: Settings) -> None:
     assert questions
     assert len({question.question_id for question in questions}) == len(questions)
     assert not app.exception
-    assert app.title[1].value == settings.title
+    assert app.title[0].value == "Dashboard"
+    assert any(settings.title in item.value for item in app.markdown)
     assert any("MOCK MODE" in item.value for item in app.warning)
 
 
@@ -89,7 +90,7 @@ def test_api_failure_visible_without_mock(app: AppTest) -> None:
     practice(app)
     app.text_area[0].set_value("My answer")
     app.button(key="evaluate").click().run()
-    app.radio(key="mode").set_value("api").run()
+    app.selectbox(key="mode").set_value("api").run()
     with patch("frontend.api_client.requests.post", side_effect=requests.ConnectionError):
         app.button(key="evaluate").click().run()
     assert not app.exception
@@ -101,10 +102,13 @@ def test_api_failure_visible_without_mock(app: AppTest) -> None:
 def test_live_result_and_retry_failure(app: AppTest) -> None:
     """Live success is attributed to FastAPI; a failed retry removes the old category."""
     practice(app)
-    app.radio(key="mode").set_value("api").run()
+    app.selectbox(key="mode").set_value("api").run()
     app.text_area[0].set_value("My explanation")
     response = Mock(status_code=200)
-    response.json.return_value = {"predicted_quality": "Excellent", "model_version": "test-contract"}
+    response.json.return_value = {
+        "predicted_quality": "Excellent",
+        "model_version": "test-contract",
+    }
     with patch("frontend.api_client.requests.post", return_value=response):
         app.button(key="evaluate").click().run()
     assert "Excellent" in [item.value for item in app.subheader]
@@ -122,9 +126,9 @@ def test_live_result_and_retry_failure(app: AppTest) -> None:
 
 def test_help_navigation(app: AppTest) -> None:
     """Instructions are reachable from the sidebar."""
-    app.radio(key="navigation").set_value("How it works").run()
+    app.button(key="nav_about").click().run()
     assert not app.exception
-    assert any("How it works" == item.value for item in app.title)
+    assert any("About" == item.value for item in app.title)
 
 
 def test_predict_contract(settings: Settings) -> None:
@@ -177,9 +181,18 @@ def test_http_errors(settings: Settings, status: int) -> None:
             predict(question, "answer", settings)
 
 
-@pytest.mark.parametrize("body", [{}, [], {"quality_label": "Good"}, {"predicted_quality": 2},
-     {"predicted_quality": "Unknown"}, {"predicted_quality": "Good"},
-     *[{"predicted_quality": "Good", "model_version": value} for value in (None, 1, "", " ")]])
+@pytest.mark.parametrize(
+    "body",
+    [
+        {},
+        [],
+        {"quality_label": "Good"},
+        {"predicted_quality": 2},
+        {"predicted_quality": "Unknown"},
+        {"predicted_quality": "Good"},
+        *[{"predicted_quality": "Good", "model_version": value} for value in (None, 1, "", " ")],
+    ],
+)
 def test_bad_schema(settings: Settings, body: object) -> None:
     """Reject undocumented responses rather than guessing labels or scores."""
     response = Mock(status_code=200)

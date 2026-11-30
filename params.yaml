@@ -330,6 +330,9 @@ phase2_retrieval:
   expected_configuration: B0
   expected_file_count: 16
 
+phase3_monitoring:
+  feature_schema_version: '1.0.0'
+
 # Opt-in diagnostic requests and acceptance criteria; never used by serving/training.
 phase2_quality_diagnostics:
   question: What is the difference between a stack and a queue?

@@ -1,16 +1,90 @@
-﻿"""Startup-only loading of frozen inference code without importing training modules."""
+﻿"""Verified model loading and publication of process-local serving snapshots."""
 from __future__ import annotations
 
+from dataclasses import dataclass
 import hashlib
 import importlib
 import importlib.util
 import json
+import logging
 from pathlib import Path
 import sys
+from threading import Lock
 from types import ModuleType
-from typing import Any
+from typing import Callable, Literal
 
 from src.inference.predict import BundlePredictor, local_path
+
+
+@dataclass(frozen=True)
+class RuntimeSnapshot:
+    """Strong reference to one serving predictor and its public metadata."""
+
+    predictor: BundlePredictor
+    model_version: str
+    configuration_id: str
+    supported_classes: tuple[str, ...]
+    question_used_as_feature: bool
+    limitations: tuple[str, ...]
+
+
+LOGGER = logging.getLogger(__name__)
+
+
+@dataclass(frozen=True)
+class ModelChangeEvent:
+    """Metadata for one committed promotion or rollback."""
+
+    action: Literal['promotion', 'rollback']
+    previous_model_version: str | None
+    model_version: str
+    activated_at: str
+    audit_id: str
+
+
+class RuntimeState:
+    """Coordinate snapshot capture, committed publication and ordered notification."""
+
+    def __init__(self, on_model_changed: Callable[[ModelChangeEvent], None] | None = None) -> None:
+        self._snapshot: RuntimeSnapshot | None = None
+        self._publication_lock = Lock()
+        self._management_lock = Lock()
+        self._on_model_changed = on_model_changed
+
+    def capture(self) -> RuntimeSnapshot | None:
+        """Return the serving snapshot under the publication lock."""
+        with self._publication_lock:
+            return self._snapshot
+
+    def set_lifespan_snapshot(self, snapshot: RuntimeSnapshot | None) -> None:
+        """Set startup or shutdown state without reporting a model transition."""
+        with self._management_lock, self._publication_lock:
+            self._snapshot = snapshot
+
+    def commit_and_publish(
+        self,
+        snapshot: RuntimeSnapshot,
+        *,
+        commit: Callable[[RuntimeSnapshot | None, RuntimeSnapshot], ModelChangeEvent],
+    ) -> ModelChangeEvent:
+        """Publish only after a synchronous governance commit returns successfully.
+
+        The commit callable rechecks the expected version and eligibility against
+        the supplied snapshots and returns the metadata of the committed audit row.
+        """
+        with self._management_lock:
+            with self._publication_lock:
+                event = commit(self._snapshot, snapshot)
+                self._snapshot = snapshot
+            if self._on_model_changed is not None:
+                try:
+                    self._on_model_changed(event)
+                except Exception as error:
+                    LOGGER.error(
+                        'Monitoring model-change notification failed; audit_id=%s version=%s error_type=%s',
+                        event.audit_id, event.model_version, type(error).__name__,
+                    )
+            return event
 
 
 class ModelUnavailableError(RuntimeError):

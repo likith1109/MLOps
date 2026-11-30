@@ -2,12 +2,15 @@
 from __future__ import annotations
 
 from contextlib import asynccontextmanager
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
+from datetime import datetime, timezone
 import logging
 import os
 from pathlib import Path
 import sys
-from typing import Any, AsyncIterator
+from time import perf_counter
+from typing import AsyncIterator, Callable, Literal
+from uuid import uuid4
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from fastapi import FastAPI, HTTPException, Request
@@ -15,11 +18,53 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, StrictStr, field_validator
 
-from src.api.model_runtime import load_predictor
+from src.api.model_runtime import ModelChangeEvent, RuntimeSnapshot, RuntimeState, load_predictor
 from src.inference.predict import clean_record
 from src.utils.phase2_common import ROOT, load_params
 
 LOGGER = logging.getLogger(__name__)
+
+PredictionSource = Literal['user', 'simulation_normal', 'simulation_drift']
+
+
+@dataclass(frozen=True)
+class PredictionContext:
+    """Server-controlled metadata for one prediction."""
+
+    source: PredictionSource
+    scenario: str | None = None
+    batch_id: str | None = None
+    ground_truth: str | None = None
+
+
+@dataclass(frozen=True)
+class MonitoringFeatures:
+    """Privacy-safe measurements computed independently of the serving model."""
+
+    feature_schema_version: str
+    candidate_word_count: int | None = None
+    candidate_char_count: int | None = None
+    reference_word_count: int | None = None
+    reference_char_count: int | None = None
+    lexical_similarity: float | None = None
+    lexical_oov_ratio: float | None = None
+
+
+@dataclass(frozen=True, kw_only=True)
+class PredictionEvent(MonitoringFeatures):
+    """Flat event using the integration specification's prediction-log schema."""
+
+    prediction_id: str
+    timestamp: str
+    model_version: str | None
+    predicted_quality: str | None
+    latency_ms: float
+    source: PredictionSource
+    scenario: str | None
+    batch_id: str | None
+    ground_truth: str | None
+    status: Literal['success', 'error']
+    error_code: str | None
 
 
 @dataclass(frozen=True)
@@ -87,26 +132,112 @@ def unavailable() -> HTTPException:
     return HTTPException(status_code=503, detail={'code': 'model_unavailable', 'message': 'Model bundle unavailable or invalid; check server setup.'})
 
 
-def create_app(settings: APISettings | None = None) -> FastAPI:
+def create_app(
+    settings: APISettings | None = None,
+    *,
+    extract_monitoring_features: Callable[[str, str], MonitoringFeatures] | None = None,
+    record_prediction: Callable[[PredictionEvent], None] | None = None,
+    on_model_changed: Callable[[ModelChangeEvent], None] | None = None,
+) -> FastAPI:
     """Construct an app that attempts model loading exactly once per lifespan."""
     settings = settings or read_settings()
+    runtime_state = RuntimeState(on_model_changed)
+    feature_schema_version = (
+        load_params()['phase3_monitoring']['feature_schema_version']
+        if record_prediction is not None else None
+    )
+
+    capture_runtime = runtime_state.capture
+
+    def emit_prediction(
+        payload: PredictionRequest,
+        snapshot: RuntimeSnapshot,
+        context: PredictionContext,
+        latency_ms: float,
+        predicted_quality: str | None,
+    ) -> None:
+        """Send sanitized telemetry without affecting the inference outcome."""
+        if record_prediction is None or feature_schema_version is None:
+            return
+        timestamp = datetime.now(timezone.utc).isoformat()
+        features = MonitoringFeatures(feature_schema_version)
+        if extract_monitoring_features is not None:
+            try:
+                features = extract_monitoring_features(payload.candidate_answer, payload.reference_answer)
+            except Exception:
+                LOGGER.error('Monitoring feature extraction failed')
+        try:
+            record_prediction(PredictionEvent(
+                **asdict(features),
+                prediction_id=str(uuid4()),
+                timestamp=timestamp,
+                model_version=snapshot.model_version,
+                predicted_quality=predicted_quality,
+                latency_ms=latency_ms,
+                source=context.source,
+                scenario=context.scenario,
+                batch_id=context.batch_id,
+                ground_truth=context.ground_truth,
+                status='error' if predicted_quality is None else 'success',
+                error_code='prediction_failed' if predicted_quality is None else None,
+            ))
+        except Exception:
+            LOGGER.error('Prediction event write failed')
+
+    def execute_prediction(
+        payload: PredictionRequest, *, runtime: RuntimeSnapshot, context: PredictionContext,
+    ) -> PredictionResponse:
+        """Execute inference once and attribute its outcome to the pinned runtime."""
+        record = payload.model_dump()
+        try:
+            clean_record(record, runtime.predictor.preprocessing)
+        except ValueError:
+            LOGGER.info('Prediction rejected after preprocessing')
+            raise HTTPException(status_code=422, detail={'code': 'invalid_answer', 'message': 'Answer is empty or invalid after preprocessing.'}) from None
+        started = perf_counter()
+        try:
+            quality = runtime.predictor.predict_one(record)['quality_label']
+            if quality not in runtime.supported_classes:
+                raise RuntimeError('Unsupported classifier output')
+        except Exception as error:
+            latency_ms = (perf_counter() - started) * 1000
+            LOGGER.error('Prediction failed (%s)', type(error).__name__)
+            emit_prediction(payload, runtime, context, latency_ms, None)
+            raise HTTPException(status_code=500, detail={'code': 'prediction_failed', 'message': 'Prediction could not be completed.'}) from None
+        latency_ms = (perf_counter() - started) * 1000
+        emit_prediction(payload, runtime, context, latency_ms, quality)
+        return PredictionResponse(predicted_quality=quality, model_version=runtime.model_version)
 
     @asynccontextmanager
     async def lifespan(application: FastAPI) -> AsyncIterator[None]:
         """Verify and load once, entering degraded mode on any startup failure."""
         application.state.predictor = None
         try:
-            application.state.predictor = load_predictor(settings.bundle, settings.manifest_filename, settings.expected_manifest_sha256, settings.expected_version, settings.expected_configuration)
-            LOGGER.info('Model ready; version=%s', settings.expected_version)
+            predictor = load_predictor(settings.bundle, settings.manifest_filename, settings.expected_manifest_sha256, settings.expected_version, settings.expected_configuration)
+            snapshot = RuntimeSnapshot(
+                predictor=predictor,
+                model_version=predictor.manifest['bundle_version'],
+                configuration_id=predictor.manifest['selected_configuration'],
+                supported_classes=tuple(predictor.labels[key] for key in sorted(predictor.labels)),
+                question_used_as_feature='question' in predictor.preprocessing['predictive_columns'],
+                limitations=settings.limitations,
+            )
+            runtime_state.set_lifespan_snapshot(snapshot)
+            application.state.predictor = predictor
+            LOGGER.info('Model ready; version=%s', snapshot.model_version)
         except Exception as error:
             LOGGER.error('Model startup rejected (%s); model endpoints unavailable', type(error).__name__)
         try:
             yield
         finally:
+            runtime_state.set_lifespan_snapshot(None)
             application.state.predictor = None
 
     application = FastAPI(title='Interview Answer Quality API', version=settings.expected_version, lifespan=lifespan)
     application.state.predictor = None
+    application.state.runtime_state = runtime_state
+    application.state.capture_runtime = capture_runtime
+    application.state.execute_prediction = execute_prediction
 
     @application.exception_handler(RequestValidationError)
     async def validation_error(request: Request, error: RequestValidationError) -> JSONResponse:
@@ -117,36 +248,29 @@ def create_app(settings: APISettings | None = None) -> FastAPI:
     @application.get('/health', response_model=HealthResponse)
     def health() -> HealthResponse:
         """Report application liveness without claiming unavailable models are ready."""
-        return HealthResponse(status='ok', model_ready=application.state.predictor is not None)
+        return HealthResponse(status='ok', model_ready=capture_runtime() is not None)
 
     @application.get('/model/info', response_model=ModelInfoResponse)
     def model_info() -> ModelInfoResponse:
         """Return only reviewed, public model identity/classes/limitations."""
-        predictor = application.state.predictor
-        if predictor is None:
+        snapshot = capture_runtime()
+        if snapshot is None:
             raise unavailable()
-        return ModelInfoResponse(model_version=settings.expected_version, supported_classes=[predictor.labels[key] for key in sorted(predictor.labels)], question_used_as_feature=False, limitations=list(settings.limitations))
+        return ModelInfoResponse(
+            model_version=snapshot.model_version,
+            supported_classes=list(snapshot.supported_classes),
+            question_used_as_feature=snapshot.question_used_as_feature,
+            limitations=list(snapshot.limitations),
+        )
 
     @application.post('/predict', response_model=PredictionResponse)
     def predict(payload: PredictionRequest) -> PredictionResponse:
         """Use the frozen wrapper directly, without fitting, feedback or score invention."""
-        predictor = application.state.predictor
-        if predictor is None:
+        snapshot = capture_runtime()
+        if snapshot is None:
+            LOGGER.info('Prediction rejected: model unavailable')
             raise unavailable()
-        record = payload.model_dump()
-        try:
-            # Detect br-only candidate input using the SAME frozen cleaning function.
-            clean_record(record, predictor.preprocessing)
-        except ValueError:
-            raise HTTPException(status_code=422, detail={'code': 'invalid_answer', 'message': 'Answer is empty or invalid after preprocessing.'}) from None
-        try:
-            result = predictor.predict_one(record)
-            if result['quality_label'] not in predictor.labels.values():
-                raise RuntimeError('Unsupported classifier output')
-        except Exception as error:
-            LOGGER.error('Prediction failed (%s)', type(error).__name__)
-            raise HTTPException(status_code=500, detail={'code': 'prediction_failed', 'message': 'Prediction could not be completed.'}) from None
-        return PredictionResponse(predicted_quality=result['quality_label'], model_version=settings.expected_version)
+        return execute_prediction(payload, runtime=snapshot, context=PredictionContext(source='user'))
 
     return application
 

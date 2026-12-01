@@ -4,6 +4,7 @@ from __future__ import annotations
 import argparse
 import logging
 from pathlib import Path
+import re
 import sys
 from typing import Any
 
@@ -29,6 +30,7 @@ def main() -> None:
     """Prepare B0-only production approvals and a separately scoped demo catalog."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('run')
+    parser.add_argument('--registry-receipts', type=Path, help='Directory containing reviewed candidate Registry receipts')
     args = parser.parse_args()
     params = load_params()
     logging.basicConfig(level=params['base']['log_level'])
@@ -51,10 +53,24 @@ def main() -> None:
             if sha256(manifest) != receipt['manifest_sha256']:
                 raise ValueError('Candidate bundle changed after verification')
             release = read(manifest)
+            registry_artifact = None
+            if args.registry_receipts is not None:
+                published = read(args.registry_receipts / release['selected_configuration'].lower() / 'registry-receipt.json')
+                registry_artifact = published['registry_artifact']
+                baseline = params['phase2_retrieval']['registry_reference']
+                collection = baseline.rsplit(':', 1)[0]
+                if (published['application_version'] != version
+                        or published['configuration_id'] != release['selected_configuration']
+                        or published['manifest_sha256'] != receipt['manifest_sha256']
+                        or not published['offline_inference_verified']
+                        or registry_artifact == baseline
+                        or not re.fullmatch(re.escape(collection) + r':v[0-9]+', registry_artifact)
+                        or 'production' in published['aliases']):
+                    raise ValueError('Candidate Registry receipt changes the reviewed identity or scope')
             row.update({
                 'configuration_id': release['selected_configuration'], 'algorithm': release['algorithm'],
                 'digest': receipt['manifest_sha256'], 'path': bundle.relative_to(directory).as_posix(),
-                'registry_artifact': None,
+                'registry_artifact': registry_artifact,
             })
         else:
             row['approval_status'] = 'approved'

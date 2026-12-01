@@ -15,7 +15,7 @@ Keep the original evidence local. For public or organization-facing use, review 
 3. Proposed artifact names are `interview-answer-quality-p3-c1` and `interview-answer-quality-p3-c2`. The release identities are application versions `2.0.0` and `3.0.0`, configuration IDs `P3-C1` and `P3-C2`, and the manifest hashes in the [final benchmark report](FINAL_REUSED_BENCHMARK.md). The exact immutable W&B artifact version and Registry version must be captured from the actual publication receipt. Both are currently unknown and the catalog references are null.
 4. For restricted Registry linking, retain the experimental production status and use only reviewed versioned release aliases. B0 remains the approved production baseline. Pin future retrieval to exact artifact and Registry versions, artifact digest, and manifest SHA-256. Download to a clean location and verify the bundle before considering any serving use.
 
-The user approved the private summary and experimental bundle publication subject to privacy review. The artifact transport blocker documented below prevents candidate upload. The local catalog reports `not_configured` for Registry synchronization since it has no approved alias target.
+The user approved the private summary and experimental bundle publication subject to privacy review. The Registry sync worker remains `not_configured` in the current catalogs because no serving alias target was approved.
 
 ## Verified publication receipts
 
@@ -38,10 +38,40 @@ The W&B project and Registry both reported private access. The 14 summaries belo
 | xgboost-lexical | `bfbzusrc` | [`p3s6d8e7bb11b2d32744345`](https://forge.coreweave.com/wandb/aroramahek21-r-v-c-e/interview-assistant-phase2/runs/p3s6d8e7bb11b2d32744345) |
 | xgboost-minilm | `1d3818s6` | [`p3s4de0324830b2e2c3998a`](https://forge.coreweave.com/wandb/aroramahek21-r-v-c-e/interview-assistant-phase2/runs/p3s4de0324830b2e2c3998a) |
 
-## Artifact transport blocker
+## Flagged pilot and cleanup
 
-The first private summary with an attached artifact was [`p3s25cf72b09fc483fd1f3c`](https://forge.coreweave.com/wandb/aroramahek21-r-v-c-e/interview-assistant-phase2/runs/p3s25cf72b09fc483fd1f3c). Its uploaded summary and configuration were clean in the targeted scans, but its SDK-generated remote artifact manifest contained a workstation marker in the summary file entry. I stopped all artifact uploads when that file was discovered. The MPNet link in the table is the clean aggregate-only replacement. The flagged private run and its artifact `aroramahek21-r-v-c-e/interview-assistant-phase2/phase3-summary-c2-mpnet:v0` still exist. Cleanup requires separate authorization.
+The first private summary with an attached artifact was [`p3s25cf72b09fc483fd1f3c`](https://forge.coreweave.com/wandb/aroramahek21-r-v-c-e/interview-assistant-phase2/runs/p3s25cf72b09fc483fd1f3c). The flagged field was `contents["summary.json"].local_path` in `artifact/4726713451/wandb_manifest.json`. The SDK's default mutable upload copied the summary to a Windows staging directory, then exposed the absolute staging path and workstation username in this run-side manifest. The targeted scans found no credential or raw answer in that file. The summary and config were clean in those scans. This is exposure of internal workstation information within the private project.
 
-Both candidate bundles passed local file-list, hash and targeted privacy scans. C1 and C2 remain experimental and local. Neither has a W&B artifact or Registry version or alias. The reviewed local bundle identities remain in the final benchmark report. Before resuming bundle publication, validate a transport that omits private staging paths from remote manifests.
+The clean replacement is [`p3r25cf72b09fc483fd1f3c`](https://forge.coreweave.com/wandb/aroramahek21-r-v-c-e/interview-assistant-phase2/runs/p3r25cf72b09fc483fd1f3c). The flagged private run and its artifact `aroramahek21-r-v-c-e/interview-assistant-phase2/phase3-summary-c2-mpnet:v0` still exist. Cleanup requires separate approval for exactly those two objects.
 
-B0 remains approved at `aroramahek21-r-v-c-e-org/wandb-registry-model/interview-answer-quality:v0` with digest `6ff461f0f861ab0083dfbf1ef036503e`. The unchanged aliases retrieved were `bundle-v1.0.0`, `candidate-b0`, `latest`. No production alias was assigned to either candidate.
+## Verified transport
+
+The review host had neither a usable Linux/WSL installation nor Docker. On Windows, the harmless ZIP probe used the documented `Artifact.add_file` immutable policy with a generic relative source path, plus disabled run code, console and system metadata capture. An absolute SDK run directory was needed to initialize the SDK, and the successful probe showed that this directory stayed out of the reviewed remote files. The remote run-side artifact manifest contained a generic relative path. The downloaded ZIP matched the original SHA-256. The same transport was used for the frozen candidate ZIPs. It uses the supported SDK and requires no browser upload. [W&B Artifact SDK documentation](https://docs.coreweave.com/products/wandb/ref/python/experiments/artifact)
+
+Harmless probe artifact `aroramahek21-r-v-c-e/interview-assistant-phase2/phase3-private-transport-probe:v0` verified at archive SHA-256 `532e572812f83bc7572903e566e13b590820ff5e02a9424ee5add479d191bcd8`. [Private probe run](https://forge.coreweave.com/wandb/aroramahek21-r-v-c-e/interview-assistant-phase2/runs/p3-transport-probe-v2-20261201)
+
+## Verified Registry release identities
+
+| Application version | Immutable Registry identity | Verified release alias | Production approval |
+|---|---|---|---|
+| B0 1.0.0 | [`aroramahek21-r-v-c-e-org/wandb-registry-model/interview-answer-quality:v0`](https://forge.coreweave.com/wandb/orgs/aroramahek21-r-v-c-e-org/registry/model?selectionPath=aroramahek21-r-v-c-e-org%2Fwandb-registry-model%2Finterview-answer-quality&view=membership&version=v0) | `bundle-v1.0.0` | Approved |
+| P3-C1 2.0.0 | [`aroramahek21-r-v-c-e-org/wandb-registry-model/interview-answer-quality:v1`](https://forge.coreweave.com/wandb/orgs/aroramahek21-r-v-c-e-org/registry/model?selectionPath=aroramahek21-r-v-c-e-org%2Fwandb-registry-model%2Finterview-answer-quality&view=membership&version=v1) | `bundle-v2.0.0` | Experimental |
+| P3-C2 3.0.0 | [`aroramahek21-r-v-c-e-org/wandb-registry-model/interview-answer-quality:v2`](https://forge.coreweave.com/wandb/orgs/aroramahek21-r-v-c-e-org/registry/model?selectionPath=aroramahek21-r-v-c-e-org%2Fwandb-registry-model%2Finterview-answer-quality&view=membership&version=v2) | `bundle-v3.0.0` | Experimental |
+
+B0 retained digest `6ff461f0f861ab0083dfbf1ef036503e` and its legacy release aliases. W&B moved its automatic `latest` alias to the newest candidate. Deployment continues to pin Registry `v0` for B0. Neither candidate has a `production` alias.
+
+### P3-C1 2.0.0
+
+- Project artifact [`aroramahek21-r-v-c-e/interview-assistant-phase2/interview-answer-quality-p3-c1:v0`](https://forge.coreweave.com/wandb/aroramahek21-r-v-c-e/interview-assistant-phase2/artifacts/model/interview-answer-quality-p3-c1/v0) with artifact digest `aaeb9718ccdfedb972e9b821a011fe26`.
+- Archive SHA-256 `27792900a24d56442790e84715f377fffd1fcda459dd80dccf2374a68b376195` (83,612,666 bytes). Bundle manifest SHA-256 `9e55dcb49e495765046882f6d621fd31befa65ca36978e2bcc3ad5b8c3622577`.
+- All 20 extracted files matched the frozen fingerprints. Offline single and batch inference agreed on the same probe. A separate download from the immutable Registry version bypassed the SDK cache and matched the archive SHA-256.
+- Retrieved and scanned the source and link run records and files, and verified Registry metadata and manifest entries. [Source run](https://forge.coreweave.com/wandb/aroramahek21-r-v-c-e/interview-assistant-phase2/runs/p3reg-p3-c1-9e55dcb49e49) ? [Registry linking run](https://forge.coreweave.com/wandb/aroramahek21-r-v-c-e/interview-assistant-phase2/runs/p3link-p3-c1-9e55dcb49e49)
+
+### P3-C2 3.0.0
+
+- Project artifact [`aroramahek21-r-v-c-e/interview-assistant-phase2/interview-answer-quality-p3-c2:v0`](https://forge.coreweave.com/wandb/aroramahek21-r-v-c-e/interview-assistant-phase2/artifacts/model/interview-answer-quality-p3-c2/v0) with artifact digest `0ae7553512b30ffba5ec08d9311d5f5a`.
+- Archive SHA-256 `cd3ec7de37479fde9e3dd534a8043990c362614fa163da0dc49cd0c6dfbef5d8` (83,612,773 bytes). Bundle manifest SHA-256 `e0904923b0d705b4cd02619185b819be2e0d0588eae712b36b009724a6c35d7b`.
+- All 20 extracted files matched the frozen fingerprints. Offline single and batch inference agreed on the same probe. A separate download from the immutable Registry version bypassed the SDK cache and matched the archive SHA-256.
+- Retrieved and scanned the source and link run records and files, and verified Registry metadata and manifest entries. [Source run](https://forge.coreweave.com/wandb/aroramahek21-r-v-c-e/interview-assistant-phase2/runs/p3reg-p3-c2-e0904923b0d7) ? [Registry linking run](https://forge.coreweave.com/wandb/aroramahek21-r-v-c-e/interview-assistant-phase2/runs/p3link-p3-c2-e0904923b0d7)
+
+Each candidate is a ZIP containing the original bundle files, including its model card, evaluation, dependency requirements and manifest. The inner manifest remains unchanged. The catalog uses the verified immutable Registry reference as separate evidence. When retrieving, use the private project credentials, download the exact Registry version, verify the archive SHA-256, then extract to a fresh directory and verify the manifest SHA-256 and every listed file. Use that extracted directory as the read-only model mount.

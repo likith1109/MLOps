@@ -11,16 +11,26 @@ from pathlib import Path
 import sys
 from threading import Lock
 from types import ModuleType
-from typing import Callable, Literal
+from typing import Any, Callable, Literal, Protocol
 
 from src.inference.predict import BundlePredictor, local_path
+
+
+class ServingPredictor(Protocol):
+    """Inference surface shared by the frozen baseline and candidate adapters."""
+
+    labels: dict[int, str]
+    preprocessing: dict[str, Any]
+
+    def predict_one(self, record: dict[str, str]) -> dict[str, Any]:
+        """Predict one record without changing the serving snapshot."""
 
 
 @dataclass(frozen=True)
 class RuntimeSnapshot:
     """Strong reference to one serving predictor and its public metadata."""
 
-    predictor: BundlePredictor
+    predictor: ServingPredictor
     model_version: str
     configuration_id: str
     supported_classes: tuple[str, ...]

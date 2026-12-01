@@ -4,12 +4,13 @@ from __future__ import annotations
 from contextlib import asynccontextmanager
 from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
+from importlib.util import find_spec
 import logging
 import os
 from pathlib import Path
 import sys
 from time import perf_counter
-from typing import AsyncIterator, Callable, Literal
+from typing import AsyncIterator, Callable, Literal, TYPE_CHECKING
 from uuid import uuid4
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
@@ -23,6 +24,9 @@ from src.inference.predict import clean_record
 from src.utils.phase2_common import ROOT, load_params
 
 LOGGER = logging.getLogger(__name__)
+
+if TYPE_CHECKING:
+    from src.api.model_management import CatalogEntry
 
 PredictionSource = Literal['user', 'simulation_normal', 'simulation_drift']
 
@@ -138,9 +142,11 @@ def create_app(
     extract_monitoring_features: Callable[[str, str], MonitoringFeatures] | None = None,
     record_prediction: Callable[[PredictionEvent], None] | None = None,
     on_model_changed: Callable[[ModelChangeEvent], None] | None = None,
+    _demo_catalog: Path | None = None,
 ) -> FastAPI:
     """Construct an app that attempts model loading exactly once per lifespan."""
     settings = settings or read_settings()
+    params = load_params()
     runtime_state = RuntimeState(on_model_changed)
     feature_schema_version = (
         load_params()['phase3_monitoring']['feature_schema_version']
@@ -148,6 +154,48 @@ def create_app(
     )
 
     capture_runtime = runtime_state.capture
+    def load_b0() -> RuntimeSnapshot:
+        """Load the unchanged frozen baseline through the existing trust anchor."""
+        predictor = load_predictor(settings.bundle, settings.manifest_filename, settings.expected_manifest_sha256,
+                                   settings.expected_version, settings.expected_configuration)
+        return RuntimeSnapshot(
+            predictor, predictor.manifest['bundle_version'], predictor.manifest['selected_configuration'],
+            tuple(predictor.labels[key] for key in sorted(predictor.labels)),
+            'question' in predictor.preprocessing['predictive_columns'], settings.limitations,
+        )
+
+    def load_release(entry: CatalogEntry) -> RuntimeSnapshot:
+        """Use the frozen B0 path or a verified offline candidate adapter."""
+        if entry.model_version == settings.expected_version:
+            return load_b0()
+        from src.models.phase3.candidate_bundle import CandidatePredictor
+
+        predictor = CandidatePredictor(entry.path, settings.manifest_filename, entry.digest, entry.model_version, entry.configuration_id)
+        if _demo_catalog is None and predictor.manifest['approval_status'] != 'approved':
+            raise ValueError('Release manifest does not authorize production serving')
+        if predictor.labels != params['data']['target_classes']:
+            raise ValueError('Release has an incompatible class mapping')
+        limitations = (
+            'Experimental educational feedback, not validated for automated hiring.',
+            'Trained on narrow-domain Mohler short answers. Candidate failed the production validation gates.',
+        )
+        return RuntimeSnapshot(predictor, entry.model_version, entry.configuration_id,
+                               tuple(predictor.labels[key] for key in sorted(predictor.labels)),
+                               predictor.features.recipe.question, limitations)
+
+    # The existing source-only image excludes new Phase 3 modules until Person 3 updates its allowlist.
+    management = None
+    if find_spec('src.api.model_management') is not None:
+        from src.api.model_management import CatalogEntry, ModelManagement
+
+        fallback = CatalogEntry(
+            settings.expected_version, settings.expected_configuration, 'RandomForestClassifier',
+            params['phase2_retrieval']['registry_reference'], 'approved',
+            settings.bundle, settings.expected_manifest_sha256, [],
+        )
+        management = ModelManagement(params, runtime_state, fallback, load_release, demo_catalog=_demo_catalog)
+    elif _demo_catalog is not None or any(os.environ.get(key) for key in ('INTERVIEW_MODEL_CATALOG', 'MLOPS_GOVERNANCE_DB')):
+        raise RuntimeError('Governance is configured but its runtime modules are missing')
 
     def emit_prediction(
         payload: PredictionRequest,
@@ -213,17 +261,9 @@ def create_app(
         """Verify and load once, entering degraded mode on any startup failure."""
         application.state.predictor = None
         try:
-            predictor = load_predictor(settings.bundle, settings.manifest_filename, settings.expected_manifest_sha256, settings.expected_version, settings.expected_configuration)
-            snapshot = RuntimeSnapshot(
-                predictor=predictor,
-                model_version=predictor.manifest['bundle_version'],
-                configuration_id=predictor.manifest['selected_configuration'],
-                supported_classes=tuple(predictor.labels[key] for key in sorted(predictor.labels)),
-                question_used_as_feature='question' in predictor.preprocessing['predictive_columns'],
-                limitations=settings.limitations,
-            )
+            snapshot = management.initialize() if management is not None else load_b0()
             runtime_state.set_lifespan_snapshot(snapshot)
-            application.state.predictor = predictor
+            application.state.predictor = snapshot.predictor
             LOGGER.info('Model ready; version=%s', snapshot.model_version)
         except Exception as error:
             LOGGER.error('Model startup rejected (%s); model endpoints unavailable', type(error).__name__)
@@ -238,10 +278,16 @@ def create_app(
     application.state.runtime_state = runtime_state
     application.state.capture_runtime = capture_runtime
     application.state.execute_prediction = execute_prediction
+    if management is not None:
+        application.include_router(management.router())
 
     @application.exception_handler(RequestValidationError)
     async def validation_error(request: Request, error: RequestValidationError) -> JSONResponse:
         """Exclude submitted answer values/context from validation responses."""
+        if request.url.path.startswith(('/models', '/governance/')):
+            return JSONResponse(status_code=422, content={'detail': {
+                'code': 'invalid_request', 'message': 'Request validation failed.',
+            }})
         errors = [{'loc': item['loc'], 'msg': item['msg'], 'type': item['type']} for item in error.errors()]
         return JSONResponse(status_code=422, content={'detail': errors})
 

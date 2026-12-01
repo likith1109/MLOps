@@ -333,6 +333,15 @@ phase2_retrieval:
 phase3_monitoring:
   feature_schema_version: '1.0.0'
 
+phase3_governance:
+  database: artifacts/phase3/runtime/production.sqlite3
+  demo_database: artifacts/phase3/demo/governance.sqlite3
+  demo_host: 127.0.0.1
+  demo_port: 8001
+  sqlite_timeout_seconds: 5
+  audit_default_limit: 50
+  audit_max_limit: 200
+
 phase3_training:
   output_root: artifacts/phase3
   encoders_directory: encoders

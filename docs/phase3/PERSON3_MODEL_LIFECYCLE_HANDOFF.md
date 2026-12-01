@@ -1,0 +1,41 @@
+# Person 3 model lifecycle handoff
+
+The existing public API and Person 2 prediction and notification interfaces remain in place. The Phase 3 source backend adds administrative model catalog, evaluation, activation, rollback and audit endpoints. Use the schemas in the [integration specification](INTEGRATION_SPEC.md) and the running backend's OpenAPI document.
+
+## Admin and state
+
+- Send `Authorization: Bearer <token>` from server-side dashboard code on each `/models` and `/governance/audit` call. Provision `MLOPS_ADMIN_TOKEN` and `MLOPS_ADMIN_SERVICE_ID` for the backend. Keep the dashboard-side user gate separate. Omit both from the interview frontend.
+- Set `INTERVIEW_MODEL_CATALOG` to the reviewed read-only production catalog. Set `MLOPS_GOVERNANCE_DB` to a persistent writable SQLite path. Start at most one inference worker. The B0 mount remains configured through `INTERVIEW_MODEL_BUNDLE`.
+- `GET /models/active` distinguishes the serving version from the persisted target. A missing or corrupt persisted release leaves readiness false. Recovery requires an explicit reviewed activation or eligible rollback.
+- A promotion POST requires `model_version`, a nonblank `reason`, and `expected_active_version`. A rollback POST requires `reason` and `expected_active_version`. Use the current serving ID or null when no model is serving. A stale expected version returns 409. Catalog and manifest approval are both required for new production releases. Keep production at B0.
+- Treat candidate storage as read-only and private. The B0 runtime preserves its existing requirements. The separate candidate/demo environment must also include the pinned encoder stack listed in the release requirements. Include the new Person 1 runtime and governance sources in the container and GHCR source allowlists during coordinated packaging. Existing Phase 2 images lack those modules and keep the legacy B0-only API. Setting governance environment variables on such an image fails at startup.
+- A successful transaction records the audit row and active target atomically before snapshot publication and monitoring notification. `registry_sync_status` is `not_configured` for the local catalogs. The Registry retry worker is pending separately authorized Registry configuration.
+
+## Isolated demonstration
+
+Generate the reviewed production and demo catalogs from the verified local artifacts. Both candidates remain experimental in their manifests and the production catalog. Only the demo catalog approves C1 for demonstration. C2 remains ineligible there to show governance rejection.
+
+```powershell
+$phase3 = './.venv-phase3/Scripts/python.exe'
+& $phase3 -m pip install -r requirements-api-test.txt
+& $phase3 -B src/models/phase3/prepare_catalogs.py phase3-20261201T120859Z
+$run = 'artifacts/phase3/experiments/phase3-20261201T120859Z'
+$env:HF_HUB_OFFLINE = '1'
+$env:TRANSFORMERS_OFFLINE = '1'
+$env:OMP_NUM_THREADS = '2'
+# Provision a distinct local demo credential through the existing secret workflow.
+$env:MLOPS_ADMIN_SERVICE_ID = 'phase3-demo'
+& $phase3 -B src/api/demo.py "$run/demo-catalog.json"
+```
+
+The demo entry point binds only to the configured loopback address and separate port, and uses the configured separate demo SQLite database. It rejects a database shared with production. The production launcher does not accept a demo catalog. Use a fresh isolated demo database for the initial switch sequence, or inspect the existing state before repeating it. Never point a production dashboard at the demo service.
+
+On the demo backend, confirm `/health`, list `/models` and `/models/evaluation`, and get the serving identity. Generate a normal prediction. Promote C1 with expected version `1.0.0` and show that the next prediction reports `2.0.0`. Restart the demo process and verify `/models/active` still reports `2.0.0`. Attempt to promote C2 and show HTTP 409 with `model_not_approved`. Roll back with expected version `2.0.0`, confirm subsequent predictions use B0, and show the separate audit log. A call without a bearer returns 401. Use only the explicitly scoped demo credential.
+
+The live loopback check exercised this sequence with the real packaged models. Activation and rollback returned 200, the restart retained C1, and the rejected C2 request returned 409. Three demo audit rows were recorded. The production database fingerprint remained identical. The smoke servers were stopped after verification.
+
+For the regression covering degraded startup and pinned Person 2 predictions, set `PHASE3_TEST_DEMO_CATALOG` to the absolute verified demo catalog path and run `python -m pytest -o addopts= -p no:cacheprovider -q tests/test_phase3_model_management.py tests/test_phase3_governance_store.py tests/test_phase3_candidate_features.py frontend/tests/test_api_integration.py` in the Phase 3 environment. Use the separate Phase 2 API environment to run `tests/test_api.py tests/test_model_retrieval.py tests/test_phase3_prediction_handoff.py`.
+
+## Team integration
+
+Person 2 can continue using the existing runtime capture, prediction, logging and post-commit notification hooks. Person 1 retains the app wiring; Person 2 owns the monitoring router, service lifecycle and actual instrumentation. Person 3 owns container packaging and dashboard connections. Share the isolated demo URL only for the coordinated demo process. No changes to the frontend, monitoring service, Docker, or CI are included in this work.

@@ -1,175 +1,274 @@
+```svg
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 360" width="100%" height="100%">
   <defs>
-    <!-- Background Gradient -->
     <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#080B10" />
-      <stop offset="50%" stop-color="#0D1117" />
-      <stop offset="100%" stop-color="#161B22" />
+      <stop offset="0%" stop-color="#080B10"/>
+      <stop offset="50%" stop-color="#0D1117"/>
+      <stop offset="100%" stop-color="#161B22"/>
     </linearGradient>
 
-    <!-- Orange Neon Gradients -->
     <linearGradient id="orangeGlow" x1="0%" y1="0%" x2="100%" y2="0%">
-      <stop offset="0%" stop-color="#FF5500" />
-      <stop offset="50%" stop-color="#FF8C00" />
-      <stop offset="100%" stop-color="#FFA726" />
+      <stop offset="0%" stop-color="#FF5500"/>
+      <stop offset="50%" stop-color="#FF8C00"/>
+      <stop offset="100%" stop-color="#FFA726"/>
     </linearGradient>
 
     <linearGradient id="cardGrad" x1="0%" y1="0%" x2="0%" y2="100%">
-      <stop offset="0%" stop-color="#1F242C" stop-opacity="0.8" />
-      <stop offset="100%" stop-color="#11151C" stop-opacity="0.9" />
+      <stop offset="0%" stop-color="#1F242C" stop-opacity="0.9"/>
+      <stop offset="100%" stop-color="#11151C" stop-opacity="0.95"/>
     </linearGradient>
 
     <linearGradient id="lineGrad" x1="0%" y1="0%" x2="100%" y2="0%">
-      <stop offset="0%" stop-color="#FF6B00" stop-opacity="0.1" />
-      <stop offset="50%" stop-color="#FF8C00" stop-opacity="0.8" />
-      <stop offset="100%" stop-color="#FF6B00" stop-opacity="0.1" />
+      <stop offset="0%" stop-color="#FF6B00" stop-opacity="0.1"/>
+      <stop offset="50%" stop-color="#FF8C00" stop-opacity="0.9"/>
+      <stop offset="100%" stop-color="#FF6B00" stop-opacity="0.1"/>
     </linearGradient>
 
-    <!-- Filters for Glow Effects -->
-    <filter id="glow" x="-20%" y="-20%" width="140%" height="140%">
-      <feGaussianBlur stdDeviation="6" result="blur" />
+    <filter id="glow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="5" result="blur"/>
       <feMerge>
-        <feMergeNode in="blur" />
-        <feMergeNode in="SourceGraphic" />
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
       </feMerge>
     </filter>
 
     <filter id="softGlow" x="-20%" y="-20%" width="140%" height="140%">
-      <feGaussianBlur stdDeviation="3" result="blur" />
+      <feGaussianBlur stdDeviation="3" result="blur"/>
       <feMerge>
-        <feMergeNode in="blur" />
-        <feMergeNode in="SourceGraphic" />
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
       </feMerge>
     </filter>
 
-    <!-- Subtle CSS Keyframe Pulse -->
     <style>
       @keyframes pulseGlow {
-        0%, 100% { opacity: 0.7; }
+        0%,100% { opacity: .65; }
         50% { opacity: 1; }
       }
       @keyframes dashAnim {
         to { stroke-dashoffset: -40; }
       }
+      @keyframes scan {
+        0% { transform: translateX(-1200px); }
+        100% { transform: translateX(1200px); }
+      }
       .node-pulse {
-        animation: pulseGlow 3s ease-in-out infinite;
+        animation: pulseGlow 2.5s ease-in-out infinite;
       }
       .flow-stream {
         stroke-dasharray: 6 6;
         animation: dashAnim 2s linear infinite;
       }
+      .completed {
+        stroke: #FF8C00;
+      }
+      .active {
+        stroke: #FFA726;
+        animation: pulseGlow 2s ease-in-out infinite;
+      }
+      .planned {
+        stroke: #59636F;
+        stroke-dasharray: 4 4;
+      }
+      .scanline {
+        animation: scan 8s linear infinite;
+        opacity: .12;
+      }
     </style>
   </defs>
 
-  <!-- Background Base -->
-  <rect width="1200" height="360" rx="16" fill="url(#bgGrad)" stroke="#30363D" stroke-width="1.5" />
+  <!-- Background -->
+  <rect width="1200" height="360" rx="16"
+        fill="url(#bgGrad)" stroke="#30363D" stroke-width="1.5"/>
 
-  <!-- Technical Circuit Grid Lines -->
-  <g opacity="0.12" stroke="#FF8C00" stroke-width="1">
-    <line x1="0" y1="60" x2="1200" y2="60" />
-    <line x1="0" y1="120" x2="1200" y2="120" />
-    <line x1="0" y1="180" x2="1200" y2="180" />
-    <line x1="0" y1="240" x2="1200" y2="240" />
-    <line x1="0" y1="300" x2="1200" y2="300" />
-    <line x1="150" y1="0" x2="150" y2="360" />
-    <line x1="300" y1="0" x2="300" y2="360" />
-    <line x1="450" y1="0" x2="450" y2="360" />
-    <line x1="600" y1="0" x2="600" y2="360" />
-    <line x1="750" y1="0" x2="750" y2="360" />
-    <line x1="900" y1="0" x2="900" y2="360" />
-    <line x1="1050" y1="0" x2="1050" y2="360" />
+  <!-- Technical grid -->
+  <g opacity=".12" stroke="#FF8C00" stroke-width="1">
+    <path d="M0 60H1200 M0 120H1200 M0 180H1200 M0 240H1200 M0 300H1200"/>
+    <path d="M150 0V360 M300 0V360 M450 0V360 M600 0V360 M750 0V360 M900 0V360 M1050 0V360"/>
   </g>
 
-  <!-- Top Accent Glowing Strip -->
-  <path d="M 0 16 C 0 7.16 7.16 0 16 0 L 1184 0 C 1192.84 0 1200 7.16 1200 16 L 1200 5 L 0 5 Z" fill="url(#orangeGlow)" filter="url(#softGlow)" />
+  <!-- Moving scanline -->
+  <rect class="scanline" x="0" y="0" width="80" height="360"
+        fill="url(#orangeGlow)" filter="url(#softGlow)"/>
 
-  <!-- Top Header Subtitle & Course Tag -->
-  <g transform="translate(60, 48)">
-    <rect x="0" y="0" width="320" height="24" rx="12" fill="#FF6B00" fill-opacity="0.15" stroke="#FF8C00" stroke-width="1" />
-    <circle cx="12" cy="12" r="4" fill="#FF8C00" class="node-pulse" />
-    <text x="24" y="16" fill="#FFA726" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11" font-weight="600" letter-spacing="1">
-      AI252TA: MACHINE LEARNING OPERATIONS (SEM V)
+  <!-- Top accent -->
+  <path d="M16 0H1184Q1200 0 1200 16V5H0V16Q0 0 16 0Z"
+        fill="url(#orangeGlow)" filter="url(#softGlow)"/>
+
+  <!-- Course label -->
+  <g transform="translate(60 35)">
+    <rect width="330" height="24" rx="12"
+          fill="#FF6B00" fill-opacity=".15"
+          stroke="#FF8C00" stroke-width="1"/>
+    <circle cx="13" cy="12" r="4" fill="#FF8C00" class="node-pulse"/>
+    <text x="26" y="16" fill="#FFA726" font-family="sans-serif"
+          font-size="11" font-weight="600" letter-spacing="1">
+      AI252TA • MACHINE LEARNING OPERATIONS
     </text>
   </g>
 
-  <!-- Main Title -->
-  <text x="60" y="118" fill="#FFFFFF" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="36" font-weight="800" letter-spacing="-0.5">
+  <!-- Main heading -->
+  <text x="60" y="112" fill="#FFFFFF"
+        font-family="sans-serif" font-size="35"
+        font-weight="800" letter-spacing="-.5">
     AI-Based Interview Preparation Assistant
   </text>
 
-  <!-- Subtitle Tagline -->
-  <text x="60" y="152" fill="#8B949E" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="16" font-weight="500">
-    Production-Grade MLOps Pipeline <tspan fill="#FF8C00">•</tspan> Automated QA Evaluation <tspan fill="#FF8C00">•</tspan> Reproducible Lifecycle
+  <!-- Subtitle -->
+  <text x="60" y="143" fill="#8B949E"
+        font-family="sans-serif" font-size="15">
+    End-to-End MLOps <tspan fill="#FF8C00">•</tspan>
+    Model Governance <tspan fill="#FF8C00">•</tspan>
+    Automated Monitoring <tspan fill="#FF8C00">•</tspan>
+    DevOps &amp; CI/CD
   </text>
 
-  <!-- Isometric/Card Architecture Pipeline Visualization -->
-  <g transform="translate(60, 185)">
-    <!-- Connection Glow Line -->
-    <line x1="75" y1="60" x2="1005" y2="60" stroke="url(#lineGrad)" stroke-width="2" />
-    <line x1="75" y1="60" x2="1005" y2="60" stroke="#FF8C00" stroke-width="2" class="flow-stream" opacity="0.8" />
+  <!-- Pipeline -->
+  <g transform="translate(60 166)">
 
-    <!-- Stage 1: Data & DVC -->
-    <g transform="translate(0, 15)">
-      <rect width="150" height="90" rx="8" fill="url(#cardGrad)" stroke="#FF6B00" stroke-width="1.2" />
-      <circle cx="75" cy="22" r="10" fill="#FF6B00" fill-opacity="0.2" stroke="#FF8C00" stroke-width="1.5" />
-      <text x="75" y="26" text-anchor="middle" fill="#FFA726" font-family="sans-serif" font-size="10" font-weight="bold">01</text>
-      <text x="75" y="52" text-anchor="middle" fill="#FFFFFF" font-family="sans-serif" font-size="13" font-weight="700">DATA &amp; DVC</text>
-      <text x="75" y="70" text-anchor="middle" fill="#8B949E" font-family="sans-serif" font-size="10">Versioned / Cleaned</text>
-      <rect x="25" y="80" width="100" height="2" fill="#FF8C00" />
+    <!-- Pipeline connection -->
+    <line x1="75" y1="60" x2="1005" y2="60"
+          stroke="url(#lineGrad)" stroke-width="2"/>
+    <line x1="75" y1="60" x2="1005" y2="60"
+          stroke="#FF8C00" stroke-width="2"
+          class="flow-stream" opacity=".9"/>
+
+    <!-- Stage 1 -->
+    <g transform="translate(0 15)">
+      <rect width="150" height="90" rx="8"
+            fill="url(#cardGrad)" stroke="#FF8C00" stroke-width="1.4"/>
+      <circle cx="75" cy="22" r="10" fill="#FF6B00" fill-opacity=".2"
+              stroke="#FF8C00" stroke-width="1.5"/>
+      <text x="75" y="26" text-anchor="middle" fill="#FFA726"
+            font-family="sans-serif" font-size="10" font-weight="bold">01</text>
+      <text x="75" y="52" text-anchor="middle" fill="#FFFFFF"
+            font-family="sans-serif" font-size="13" font-weight="700">DATA &amp; DVC</text>
+      <text x="75" y="70" text-anchor="middle" fill="#8B949E"
+            font-family="sans-serif" font-size="10">Versioning &amp; Pipelines</text>
+      <circle cx="137" cy="10" r="4" fill="#3FB950"/>
     </g>
 
-    <!-- Stage 2: Feature Engineering -->
-    <g transform="translate(186, 15)">
-      <rect width="150" height="90" rx="8" fill="url(#cardGrad)" stroke="#30363D" stroke-width="1.2" />
-      <circle cx="75" cy="22" r="10" fill="#30363D" stroke="#8B949E" stroke-width="1.5" />
-      <text x="75" y="26" text-anchor="middle" fill="#C9D1D9" font-family="sans-serif" font-size="10" font-weight="bold">02</text>
-      <text x="75" y="52" text-anchor="middle" fill="#FFFFFF" font-family="sans-serif" font-size="13" font-weight="700">FEATURES</text>
-      <text x="75" y="70" text-anchor="middle" fill="#8B949E" font-family="sans-serif" font-size="10">TF-IDF &amp; Syntactics</text>
+    <!-- Stage 2 -->
+    <g transform="translate(186 15)">
+      <rect width="150" height="90" rx="8"
+            fill="url(#cardGrad)" stroke="#FF8C00" stroke-width="1.2"/>
+      <circle cx="75" cy="22" r="10" fill="#FF6B00" fill-opacity=".2"
+              stroke="#FF8C00" stroke-width="1.5"/>
+      <text x="75" y="26" text-anchor="middle" fill="#FFA726"
+            font-family="sans-serif" font-size="10" font-weight="bold">02</text>
+      <text x="75" y="52" text-anchor="middle" fill="#FFFFFF"
+            font-family="sans-serif" font-size="13" font-weight="700">ML &amp; MLFLOW</text>
+      <text x="75" y="70" text-anchor="middle" fill="#8B949E"
+            font-family="sans-serif" font-size="10">Experiments &amp; Models</text>
+      <circle cx="137" cy="10" r="4" fill="#3FB950"/>
     </g>
 
-    <!-- Stage 3: Model & MLflow -->
-    <g transform="translate(372, 15)">
-      <rect width="150" height="90" rx="8" fill="url(#cardGrad)" stroke="#30363D" stroke-width="1.2" />
-      <circle cx="75" cy="22" r="10" fill="#30363D" stroke="#8B949E" stroke-width="1.5" />
-      <text x="75" y="26" text-anchor="middle" fill="#C9D1D9" font-family="sans-serif" font-size="10" font-weight="bold">03</text>
-      <text x="75" y="52" text-anchor="middle" fill="#FFFFFF" font-family="sans-serif" font-size="13" font-weight="700">MODEL &amp; MLFLOW</text>
-      <text x="75" y="70" text-anchor="middle" fill="#8B949E" font-family="sans-serif" font-size="10">4-Tier Classification</text>
+    <!-- Stage 3 -->
+    <g transform="translate(372 15)">
+      <rect width="150" height="90" rx="8"
+            fill="url(#cardGrad)" stroke="#FF8C00" stroke-width="1.2"/>
+      <circle cx="75" cy="22" r="10" fill="#FF6B00" fill-opacity=".2"
+              stroke="#FF8C00" stroke-width="1.5"/>
+      <text x="75" y="26" text-anchor="middle" fill="#FFA726"
+            font-family="sans-serif" font-size="10" font-weight="bold">03</text>
+      <text x="75" y="52" text-anchor="middle" fill="#FFFFFF"
+            font-family="sans-serif" font-size="13" font-weight="700">FASTAPI</text>
+      <text x="75" y="70" text-anchor="middle" fill="#8B949E"
+            font-family="sans-serif" font-size="10">Inference &amp; Serving</text>
+      <circle cx="137" cy="10" r="4" fill="#3FB950"/>
     </g>
 
-    <!-- Stage 4: FastAPI & Docker -->
-    <g transform="translate(558, 15)">
-      <rect width="150" height="90" rx="8" fill="url(#cardGrad)" stroke="#30363D" stroke-width="1.2" stroke-dasharray="3 3" />
-      <circle cx="75" cy="22" r="10" fill="#21262D" stroke="#6E7681" stroke-width="1" />
-      <text x="75" y="26" text-anchor="middle" fill="#6E7681" font-family="sans-serif" font-size="10" font-weight="bold">04</text>
-      <text x="75" y="52" text-anchor="middle" fill="#8B949E" font-family="sans-serif" font-size="13" font-weight="700">SERVING</text>
-      <text x="75" y="70" text-anchor="middle" fill="#6E7681" font-family="sans-serif" font-size="10">FastAPI &amp; Docker</text>
+    <!-- Stage 4 -->
+    <g transform="translate(558 15)">
+      <rect width="150" height="90" rx="8"
+            fill="url(#cardGrad)" stroke="#FF8C00" stroke-width="1.2"/>
+      <circle cx="75" cy="22" r="10" fill="#FF6B00" fill-opacity=".2"
+              stroke="#FF8C00" stroke-width="1.5"/>
+      <text x="75" y="26" text-anchor="middle" fill="#FFA726"
+            font-family="sans-serif" font-size="10" font-weight="bold">04</text>
+      <text x="75" y="52" text-anchor="middle" fill="#FFFFFF"
+            font-family="sans-serif" font-size="13" font-weight="700">GOVERNANCE</text>
+      <text x="75" y="70" text-anchor="middle" fill="#8B949E"
+            font-family="sans-serif" font-size="10">Registry &amp; Promotion</text>
+      <circle cx="137" cy="10" r="4" fill="#3FB950"/>
     </g>
 
-    <!-- Stage 5: CI/CD & Deploy -->
-    <g transform="translate(744, 15)">
-      <rect width="150" height="90" rx="8" fill="url(#cardGrad)" stroke="#30363D" stroke-width="1.2" stroke-dasharray="3 3" />
-      <circle cx="75" cy="22" r="10" fill="#21262D" stroke="#6E7681" stroke-width="1" />
-      <text x="75" y="26" text-anchor="middle" fill="#6E7681" font-family="sans-serif" font-size="10" font-weight="bold">05</text>
-      <text x="75" y="52" text-anchor="middle" fill="#8B949E" font-family="sans-serif" font-size="13" font-weight="700">CI/CD &amp; DEPLOY</text>
-      <text x="75" y="70" text-anchor="middle" fill="#6E7681" font-family="sans-serif" font-size="10">Actions &amp; Release</text>
+    <!-- Stage 5 -->
+    <g transform="translate(744 15)">
+      <rect width="150" height="90" rx="8"
+            fill="url(#cardGrad)" stroke="#FF8C00" stroke-width="1.2"/>
+      <circle cx="75" cy="22" r="10" fill="#FF6B00" fill-opacity=".2"
+              stroke="#FF8C00" stroke-width="1.5"/>
+      <text x="75" y="26" text-anchor="middle" fill="#FFA726"
+            font-family="sans-serif" font-size="10" font-weight="bold">05</text>
+      <text x="75" y="52" text-anchor="middle" fill="#FFFFFF"
+            font-family="sans-serif" font-size="13" font-weight="700">DASHBOARD</text>
+      <text x="75" y="70" text-anchor="middle" fill="#8B949E"
+            font-family="sans-serif" font-size="10">Streamlit &amp; Audit</text>
+      <circle cx="137" cy="10" r="4" fill="#3FB950"/>
     </g>
 
-    <!-- Stage 6: Monitoring & Drift -->
-    <g transform="translate(930, 15)">
-      <rect width="150" height="90" rx="8" fill="url(#cardGrad)" stroke="#30363D" stroke-width="1.2" stroke-dasharray="3 3" />
-      <circle cx="75" cy="22" r="10" fill="#21262D" stroke="#6E7681" stroke-width="1" />
-      <text x="75" y="26" text-anchor="middle" fill="#6E7681" font-family="sans-serif" font-size="10" font-weight="bold">06</text>
-      <text x="75" y="52" text-anchor="middle" fill="#8B949E" font-family="sans-serif" font-size="13" font-weight="700">MONITORING</text>
-      <text x="75" y="70" text-anchor="middle" fill="#6E7681" font-family="sans-serif" font-size="10">Evidently &amp; Retrain</text>
+    <!-- Stage 6 -->
+    <g transform="translate(930 15)">
+      <rect width="150" height="90" rx="8"
+            fill="url(#cardGrad)" stroke="#FF8C00" stroke-width="1.2"/>
+      <circle cx="75" cy="22" r="10" fill="#FF6B00" fill-opacity=".2"
+              stroke="#FF8C00" stroke-width="1.5"/>
+      <text x="75" y="26" text-anchor="middle" fill="#FFA726"
+            font-family="sans-serif" font-size="10" font-weight="bold">06</text>
+      <text x="75" y="52" text-anchor="middle" fill="#FFFFFF"
+            font-family="sans-serif" font-size="13" font-weight="700">DEVOPS</text>
+      <text x="75" y="70" text-anchor="middle" fill="#8B949E"
+            font-family="sans-serif" font-size="10">Docker &amp; CI/CD</text>
+      <circle cx="137" cy="10" r="4" fill="#3FB950"/>
     </g>
   </g>
 
-  <!-- Bottom Terminal Status Bar -->
-  <g transform="translate(60, 318)">
-    <rect width="1080" height="24" rx="4" fill="#090D13" stroke="#21262D" stroke-width="1" />
-    <circle cx="16" cy="12" r="4" fill="#FF8C00" />
-    <text x="30" y="16" fill="#8B949E" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="11">
-      STATUS: <tspan fill="#FFA726" font-weight="bold">PHASE 0 FOUNDATION COMPLETED</tspan> │ NEXT: DATASET APPROVAL &amp; DVC INITIALIZATION │ TARGET: PRODUCTION ML PIPELINE
+  <!-- Monitoring strip -->
+  <g transform="translate(60 294)">
+    <text x="0" y="10" fill="#8B949E" font-family="sans-serif"
+          font-size="10" letter-spacing="1">
+      OBSERVABILITY
+    </text>
+    <text x="112" y="10" fill="#FFA726" font-family="sans-serif"
+          font-size="11" font-weight="600">
+      PROMETHEUS
+    </text>
+    <circle cx="205" cy="6" r="2" fill="#FF8C00"/>
+    <text x="220" y="10" fill="#FFA726" font-family="sans-serif"
+          font-size="11" font-weight="600">
+      GRAFANA
+    </text>
+    <circle cx="287" cy="6" r="2" fill="#FF8C00"/>
+    <text x="302" y="10" fill="#FFA726" font-family="sans-serif"
+          font-size="11" font-weight="600">
+      EVIDENTLY
+    </text>
+    <circle cx="382" cy="6" r="2" fill="#FF8C00"/>
+    <text x="397" y="10" fill="#FFA726" font-family="sans-serif"
+          font-size="11" font-weight="600">
+      MODEL MONITORING
+    </text>
+    <text x="1080" y="10" text-anchor="end" fill="#3FB950"
+          font-family="sans-serif" font-size="10" font-weight="700">
+      ● IMPLEMENTED
+    </text>
+  </g>
+
+  <!-- Bottom status bar -->
+  <g transform="translate(60 318)">
+    <rect width="1080" height="25" rx="4"
+          fill="#090D13" stroke="#30363D" stroke-width="1"/>
+    <circle cx="16" cy="12" r="4" fill="#3FB950" class="node-pulse"/>
+    <text x="30" y="16" fill="#8B949E"
+          font-family="monospace" font-size="10.5">
+      PROJECT STATUS:
+      <tspan fill="#3FB950" font-weight="bold"> PHASE 1 &amp; 2 COMPLETED </tspan>
+      <tspan fill="#8B949E">│</tspan>
+      <tspan fill="#FFA726" font-weight="bold"> PHASE 3 IMPLEMENTATION </tspan>
+      <tspan fill="#8B949E">│</tspan>
+      <tspan fill="#8B949E">INTEGRATION &amp; END-TO-END VALIDATION</tspan>
     </text>
   </g>
 </svg>
+```

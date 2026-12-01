@@ -1,0 +1,8 @@
+# Unit-test settings only: no production paths, artifacts, credentials or records.
+phase3_monitoring:
+  database_path: scratch/predictions.sqlite3
+  sqlite_busy_timeout_ms: 2000
+  prediction_retention_days: 30
+  error_retention_days: 30
+  assessment_retention_days: null
+  job_retention_days: null

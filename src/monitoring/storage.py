@@ -19,6 +19,7 @@ from uuid import uuid4
 from src.monitoring.config import MonitoringSettings
 from src.monitoring.features import FixedVocabulary
 from src.monitoring.schemas import (
+    FEATURE_SCHEMA_VERSION,
     FeatureAssessment,
     MonitoringAssessment,
     MonitoringWindow,
@@ -29,6 +30,7 @@ from src.monitoring.schemas import (
     clock_timestamp,
     error_code,
     identifier,
+    nonnegative_int,
     source_context,
     utc_timestamp,
 )
@@ -301,6 +303,43 @@ class SQLiteStore:
                 "SELECT * FROM prediction_events WHERE prediction_id=?", (prediction_id,)
             ).fetchone()
         return None if row is None else PredictionEvent(**dict(row))
+
+    def read_prediction_window(
+        self,
+        *,
+        model_version: str,
+        source: Source,
+        feature_schema_version: str,
+        limit: int,
+        start_time: str | None = None,
+        end_time: str | None = None,
+    ) -> tuple[PredictionEvent, ...]:
+        """Read bounded successful telemetry for one partition using a consistent SQL query.
+
+        UTC start is inclusive and end is exclusive, as in the shared query
+        convention. Results are the latest matching rows in chronological order
+        with UUID tie-breaking. This exposes no HTTP route or authentication bypass.
+        """
+        identifier(model_version)
+        source_context(source, None)
+        if feature_schema_version != FEATURE_SCHEMA_VERSION:
+            raise ValueError("Unsupported monitoring feature schema")
+        nonnegative_int(limit)
+        if limit == 0:
+            raise ValueError("Monitoring window limit must be positive")
+        lower = None if start_time is None else utc_timestamp(start_time)
+        upper = None if end_time is None else utc_timestamp(end_time)
+        if lower is not None and upper is not None and lower > upper:
+            raise ValueError("Monitoring window start follows its end")
+        with self._connection() as connection:
+            rows = connection.execute(
+                "SELECT * FROM prediction_events WHERE model_version=? AND source=? "
+                "AND feature_schema_version=? AND status='success' "
+                "AND (? IS NULL OR timestamp>=?) AND (? IS NULL OR timestamp<?) "
+                "ORDER BY timestamp DESC,prediction_id DESC LIMIT ?",
+                (model_version, source, feature_schema_version, lower, lower, upper, upper, limit),
+            ).fetchall()
+        return tuple(PredictionEvent(**dict(row)) for row in reversed(rows))
 
     def append_error(
         self, *, timestamp: str, model_version: str | None, source: Source, kind: str, code: str

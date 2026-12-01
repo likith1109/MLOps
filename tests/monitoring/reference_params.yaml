@@ -1,0 +1,29 @@
+# Deterministic UNIT-TEST policy. Not calibrated or installed as production configuration.
+phase2_validation:
+  train_path: train.parquet
+phase2_experiments:
+  train_sha256: '0000000000000000000000000000000000000000000000000000000000000000'
+phase3_monitoring:
+  reference:
+    dataset_path: train.parquet
+    expected_sha256: '0000000000000000000000000000000000000000000000000000000000000000'
+    dataset_id: synthetic-training-fixture
+    dataset_revision: fixture-v1
+    partition: train
+    reference_dir: private-references
+    selection_seed: 42
+    max_questions: null
+  drift:
+    minimum_sample_size: 30
+    window_size: 100
+    numerical_method: ks
+    feature_thresholds:
+      candidate_word_count: 0.05
+      candidate_char_count: 0.05
+      reference_word_count: 0.05
+      reference_char_count: 0.05
+      lexical_similarity: 0.05
+      lexical_oov_ratio: 0.05
+    drift_share: 0.5
+    prediction_method: jensenshannon
+    prediction_threshold: 0.1

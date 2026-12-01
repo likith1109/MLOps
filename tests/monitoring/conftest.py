@@ -12,6 +12,19 @@ from src.monitoring.features import FixedVocabulary
 from src.monitoring.schemas import MonitoringAssessment, MonitoringWindow, Performance
 from src.monitoring.storage import SQLiteStore
 
+from .reference_fixtures import (
+    assessor as assessor,
+)
+from .reference_fixtures import (
+    bound_reference as bound_reference,
+)
+from .reference_fixtures import (
+    drift_settings as drift_settings,
+)
+from .reference_fixtures import (
+    reference_settings as reference_settings,
+)
+
 NOW = datetime(2026, 12, 1, tzinfo=timezone.utc)
 
 

@@ -404,8 +404,10 @@ class MonitoringAssessment(JsonRecord):
             and self.drifted_feature_count is not None
         ):
             raise ValueError("Unknown drift cannot be represented as a measured zero")
-        if self.data_drift_status == "no_drift" and self.drifted_feature_count != 0:
-            raise ValueError("No drift requires an actual zero drift count")
+        if self.data_drift_status == "no_drift" and self.drifted_feature_count is None:
+            # Overall status uses the configured fraction of drifting features;
+            # a measured subthreshold nonzero count is still valid no_drift.
+            raise ValueError("No drift requires an actual assessed drift count")
         if self.data_drift_status == "drift_detected" and not self.drifted_feature_count:
             raise ValueError("Detected drift requires drifted features")
 

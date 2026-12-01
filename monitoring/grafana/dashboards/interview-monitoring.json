@@ -1,0 +1,1187 @@
+{
+  "uid": "interview-phase3",
+  "title": "Interview Assistant · Operations",
+  "schemaVersion": 39,
+  "version": 1,
+  "editable": false,
+  "tags": [
+    "phase3",
+    "interview",
+    "monitoring"
+  ],
+  "timezone": "utc",
+  "refresh": "5s",
+  "time": {
+    "from": "now-30m",
+    "to": "now"
+  },
+  "panels": [
+    {
+      "id": 1,
+      "title": "Inference throughput",
+      "type": "timeseries",
+      "description": "Actual successful plus rejected/failed attempts. Scrapes and monitoring routes are excluded.",
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "interview-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by(model_version,source) (rate({__name__=~\"interview_predictions_total|interview_prediction_errors_total\",job=\"interview-backend\",model_version=~\"$model_version\",source=~\"$source\"}[$__rate_interval]))",
+          "legendFormat": "{{model_version}} {{source}}",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps",
+          "noValue": "No measurement",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      }
+    },
+    {
+      "id": 2,
+      "title": "Rejected / failed attempts",
+      "type": "timeseries",
+      "description": "Includes validation, preprocessing, unavailable runtime and captured inference failures. Error categories are not labels.",
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "interview-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by(model_version,source) (rate(interview_prediction_errors_total{job=\"interview-backend\",model_version=~\"$model_version\",source=~\"$source\"}[$__rate_interval]))",
+          "legendFormat": "{{model_version}} {{source}}",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps",
+          "noValue": "No measurement",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      }
+    },
+    {
+      "id": 3,
+      "title": "Inference p95 latency",
+      "type": "timeseries",
+      "description": "Histogram approximation of monotonic inference duration only; telemetry excluded. Rejections before inference have no duration.",
+      "gridPos": {
+        "x": 0,
+        "y": 8,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "interview-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "histogram_quantile(0.95, sum by(le,model_version,source) (rate(interview_inference_duration_seconds_bucket{job=\"interview-backend\",model_version=~\"$model_version\",source=~\"$source\"}[$__rate_interval])))",
+          "legendFormat": "{{model_version}} {{source}}",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "noValue": "No measurement",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      }
+    },
+    {
+      "id": 4,
+      "title": "Actual serving version / model readiness",
+      "type": "stat",
+      "description": "Exactly one actual serving version has value 1. No series means no serving version reported; inspect target and telemetry status. Never a configured/fallback model guess.",
+      "gridPos": {
+        "x": 12,
+        "y": 8,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "interview-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "interview_active_model{job=\"interview-backend\"}",
+          "legendFormat": "{{model_version}}",
+          "range": false,
+          "instant": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "No measurement",
+          "color": {
+            "mode": "palette-classic"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "value_and_name",
+        "colorMode": "value",
+        "graphMode": "none"
+      }
+    },
+    {
+      "id": 5,
+      "title": "Telemetry operational",
+      "type": "stat",
+      "description": "0 = degraded, 1 = operational. This is not a claim of sufficient sample support.",
+      "gridPos": {
+        "x": 0,
+        "y": 16,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "interview-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "interview_monitoring_ready{job=\"interview-backend\"}",
+          "legendFormat": "{{model_version}} {{source}}",
+          "range": false,
+          "instant": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "No measurement",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "Degraded / unavailable",
+                  "color": "red"
+                },
+                "1": {
+                  "text": "Operational",
+                  "color": "green"
+                }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "auto",
+        "colorMode": "value",
+        "graphMode": "none"
+      }
+    },
+    {
+      "id": 6,
+      "title": "Scrape target available",
+      "type": "stat",
+      "description": "Prometheus-generated scrape outcome. Authentication failures make this zero.",
+      "gridPos": {
+        "x": 12,
+        "y": 16,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "interview-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "up{job=\"interview-backend\"}",
+          "legendFormat": "{{model_version}} {{source}}",
+          "range": false,
+          "instant": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "No measurement",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "Degraded / unavailable",
+                  "color": "red"
+                },
+                "1": {
+                  "text": "Operational",
+                  "color": "green"
+                }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "auto",
+        "colorMode": "value",
+        "graphMode": "none"
+      }
+    },
+    {
+      "id": 7,
+      "title": "Input drift decision",
+      "type": "stat",
+      "description": "0 = assessed normal, 1 = detected. Unknown flags are omitted, never zero-filled. See support and status API for insufficient/unavailable reasons.",
+      "gridPos": {
+        "x": 0,
+        "y": 24,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "interview-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "interview_data_drift_detected{job=\"interview-backend\",model_version=~\"$model_version\",source=~\"$source\"}",
+          "legendFormat": "{{model_version}} {{source}}",
+          "range": false,
+          "instant": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "Unknown · inspect support/status",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "Normal",
+                  "color": "green"
+                },
+                "1": {
+                  "text": "Drift detected",
+                  "color": "red"
+                }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "auto",
+        "colorMode": "value",
+        "graphMode": "none"
+      }
+    },
+    {
+      "id": 8,
+      "title": "Prediction drift decision",
+      "type": "stat",
+      "description": "Requires actual reference predictions for this model. Human labels are not prediction references.",
+      "gridPos": {
+        "x": 12,
+        "y": 24,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "interview-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "interview_prediction_drift_detected{job=\"interview-backend\",model_version=~\"$model_version\",source=~\"$source\"}",
+          "legendFormat": "{{model_version}} {{source}}",
+          "range": false,
+          "instant": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "Unknown · inspect support/status",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "Normal",
+                  "color": "green"
+                },
+                "1": {
+                  "text": "Drift detected",
+                  "color": "red"
+                }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "auto",
+        "colorMode": "value",
+        "graphMode": "none"
+      }
+    },
+    {
+      "id": 9,
+      "title": "Drifted features",
+      "type": "timeseries",
+      "description": "Measured count among six required features; absent when overall result is unknown.",
+      "gridPos": {
+        "x": 0,
+        "y": 32,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "interview-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "interview_drifted_features{job=\"interview-backend\",model_version=~\"$model_version\",source=~\"$source\"}",
+          "legendFormat": "{{model_version}} {{source}}",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "No measurement",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      }
+    },
+    {
+      "id": 10,
+      "title": "Drifted feature share",
+      "type": "timeseries",
+      "description": "",
+      "gridPos": {
+        "x": 12,
+        "y": 32,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "interview-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "interview_drifted_feature_share{job=\"interview-backend\",model_version=~\"$model_version\",source=~\"$source\"}",
+          "legendFormat": "{{model_version}} {{source}}",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "noValue": "No measurement",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      }
+    },
+    {
+      "id": 11,
+      "title": "Assessed window support",
+      "type": "timeseries",
+      "description": "No series = no current assessment. Zero = an actual assessed empty window. Initial minimum is 30 per feature; total size alone does not establish valid feature support.",
+      "gridPos": {
+        "x": 0,
+        "y": 40,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "interview-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "interview_monitoring_sample_size{job=\"interview-backend\",model_version=~\"$model_version\",source=~\"$source\"}",
+          "legendFormat": "{{model_version}} {{source}}",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "No measurement",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      }
+    },
+    {
+      "id": 12,
+      "title": "Age of last assessment",
+      "type": "timeseries",
+      "description": "Age is computed from a metric value, not a timestamp label. Old evidence must not be read as a fresh assessment.",
+      "gridPos": {
+        "x": 12,
+        "y": 40,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "interview-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "time() - interview_monitoring_last_run_timestamp_seconds{job=\"interview-backend\",model_version=~\"$model_version\",source=~\"$source\"}",
+          "legendFormat": "{{model_version}} {{source}}",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "noValue": "No measurement",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      }
+    },
+    {
+      "id": 13,
+      "title": "Failed prediction log writes",
+      "type": "timeseries",
+      "description": "Real logger failures in this process; counters are not rebuilt from retained rows.",
+      "gridPos": {
+        "x": 0,
+        "y": 48,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "interview-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by(model_version,source) (rate(interview_prediction_logging_errors_total{job=\"interview-backend\",model_version=~\"$model_version\",source=~\"$source\"}[$__rate_interval]))",
+          "legendFormat": "{{model_version}} {{source}}",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops",
+          "noValue": "No measurement",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      }
+    },
+    {
+      "id": 14,
+      "title": "Feature drift decisions",
+      "type": "timeseries",
+      "description": "Only measured decisions for the active feature schema are exposed.",
+      "gridPos": {
+        "x": 12,
+        "y": 48,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "interview-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "interview_feature_drift_detected{job=\"interview-backend\",model_version=~\"$model_version\",source=~\"$source\"}",
+          "legendFormat": "{{model_version}} {{source}} {{feature}}",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "No measurement",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      }
+    },
+    {
+      "id": 15,
+      "title": "Feature KS p-values · schema 1.0.0",
+      "type": "timeseries",
+      "description": "These are KS p-values, not generic severity. Compare only with the documented per-feature KS policy; no arbitrary threshold overlay.",
+      "gridPos": {
+        "x": 0,
+        "y": 56,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "interview-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "interview_feature_drift_score{job=\"interview-backend\",model_version=~\"$model_version\",source=~\"$source\"}",
+          "legendFormat": "{{model_version}} {{source}} {{feature}}",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "No measurement",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      }
+    },
+    {
+      "id": 16,
+      "title": "Predicted quality distribution",
+      "type": "timeseries",
+      "description": "Actual model categories, never ground truth or generated grades.",
+      "gridPos": {
+        "x": 12,
+        "y": 56,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "interview-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by(predicted_quality) (rate(interview_predictions_total{job=\"interview-backend\",model_version=~\"$model_version\",source=~\"$source\"}[$__rate_interval]))",
+          "legendFormat": "{{predicted_quality}}",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps",
+          "noValue": "No measurement",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      }
+    },
+    {
+      "id": 17,
+      "title": "Human-labeled accuracy",
+      "type": "timeseries",
+      "description": "Available only for valid inherited human ground truth. Simulation/training evidence is not independent evaluation.",
+      "gridPos": {
+        "x": 0,
+        "y": 64,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "interview-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "interview_model_accuracy{job=\"interview-backend\",model_version=~\"$model_version\",source=~\"$source\"}",
+          "legendFormat": "{{model_version}} {{source}}",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "noValue": "No measurement",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      }
+    },
+    {
+      "id": 18,
+      "title": "Human-labeled macro F1",
+      "type": "timeseries",
+      "description": "",
+      "gridPos": {
+        "x": 12,
+        "y": 64,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "interview-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "interview_model_macro_f1{job=\"interview-backend\",model_version=~\"$model_version\",source=~\"$source\"}",
+          "legendFormat": "{{model_version}} {{source}}",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "noValue": "No measurement",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      }
+    },
+    {
+      "id": 19,
+      "title": "Human-labeled class recall",
+      "type": "timeseries",
+      "description": "Absent actual classes have no recall measurement; unknowns are omitted.",
+      "gridPos": {
+        "x": 0,
+        "y": 72,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "interview-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "interview_model_class_recall{job=\"interview-backend\",model_version=~\"$model_version\",source=~\"$source\"}",
+          "legendFormat": "{{model_version}} {{source}} {{quality_class}}",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "noValue": "No measurement",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      }
+    },
+    {
+      "id": 20,
+      "type": "text",
+      "title": "Simulation jobs and unknown monitoring states",
+      "gridPos": {
+        "x": 12,
+        "y": 72,
+        "w": 12,
+        "h": 10
+      },
+      "options": {
+        "mode": "markdown",
+        "content": "Simulation jobs are real persisted records (queued / running / completed / failed) in the authenticated administrative API. The approved metrics contract has no job-state metric; this panel intentionally invents no job counts. [Open the protected MLOps dashboard](http://localhost:8502) to inspect returned run IDs and progress.\n\n**No data:** no assessment/support series. **Insufficient data:** drift flags are omitted until per-feature support suffices. **Unavailable:** drift flags are omitted when dependencies/reference statistics are unavailable; telemetry readiness may be degraded. **Normal / detected:** only explicit measured flags 0 / 1. The contract has no per-partition status metric, so the exact distinction between insufficient_data and unavailable is authoritative in `GET /monitoring/status?model_version=<version>&source=<source>`. Do not infer a healthy status from a missing line. Never put the admin API token in a browser link or panel. Simulation sources are opt-in; user is the default."
+      }
+    }
+  ],
+  "templating": {
+    "list": [
+      {
+        "name": "model_version",
+        "label": "Model version",
+        "type": "query",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "interview-prometheus"
+        },
+        "query": "label_values({__name__=~\"interview_active_model|interview_monitoring_sample_size|interview_predictions_total\",job=\"interview-backend\"},model_version)",
+        "refresh": 2,
+        "multi": false,
+        "includeAll": true,
+        "allValue": ".*",
+        "current": {
+          "text": "All",
+          "value": "$__all"
+        }
+      },
+      {
+        "name": "source",
+        "label": "Traffic source",
+        "type": "custom",
+        "query": "user,simulation_normal,simulation_drift",
+        "multi": false,
+        "includeAll": false,
+        "current": {
+          "text": "user",
+          "value": "user"
+        }
+      }
+    ]
+  },
+  "annotations": {
+    "list": []
+  },
+  "links": [
+    {
+      "title": "Protected MLOps dashboard",
+      "type": "link",
+      "url": "http://localhost:8502",
+      "targetBlank": true
+    }
+  ]
+}

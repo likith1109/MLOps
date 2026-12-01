@@ -57,3 +57,26 @@ phase3_monitoring:
     seed: 42
     batch_size: 100
     report_path: ../../../docs/phase3/STAGE1_OFFLINE_FEATURE_RESULTS.json
+  metrics:
+    max_observed_events: 100000
+    model_versions:
+    - 1.0.0
+    - 2.0.0
+    - 3.0.0
+    feature_schema_version: 1.0.0
+    inference_buckets_seconds:
+    - 0.001
+    - 0.005
+    - 0.01
+    - 0.025
+    - 0.05
+    - 0.1
+    - 0.25
+    - 0.5
+    - 1
+    - 2.5
+    - 5
+    - 10
+  metrics_demo:
+    host: 127.0.0.1
+    port: 8002

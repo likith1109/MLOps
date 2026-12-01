@@ -719,3 +719,42 @@ class SQLiteStore:
                 (model_version, source, feature_schema_version, since, since),
             ).fetchone()
         return None if row is None else self._decode_assessment(row[0])
+
+    def read_metrics_assessments(
+        self,
+        active_schemas: dict[str, str],
+    ) -> tuple[MonitoringAssessment, ...]:
+        """Read bounded latest partition gauges and reset epoch in one snapshot.
+
+        No inference counters are rebuilt from retained rows: retention would
+        make those counters decrease and rejected/unlogged attempts are absent.
+        The caller supplies its finite trusted model/schema catalog.
+        """
+        for version, schema in active_schemas.items():
+            identifier(version)
+            identifier(schema)
+        with self._connection() as connection:
+            connection.execute("BEGIN")
+            control = connection.execute(
+                "SELECT 1 FROM sqlite_master WHERE type='table' AND name='monitoring_control'"
+            ).fetchone()
+            boundary = (
+                None
+                if control is None
+                else connection.execute(
+                    "SELECT reset_at FROM monitoring_control WHERE singleton=1"
+                ).fetchone()[0]
+            )
+            results = []
+            for version, schema in active_schemas.items():
+                for source in ("user", "simulation_normal", "simulation_drift"):
+                    lower = None if source == "user" else boundary
+                    row = connection.execute(
+                        "SELECT assessment_json FROM monitoring_assessments WHERE model_version=? "
+                        "AND source=? AND feature_schema_version=? AND (? IS NULL OR recorded_at>=?) "
+                        "ORDER BY recorded_at DESC,result_id DESC LIMIT 1",
+                        (version, source, schema, lower, lower),
+                    ).fetchone()
+                    if row is not None:
+                        results.append(self._decode_assessment(row[0]))
+        return tuple(results)

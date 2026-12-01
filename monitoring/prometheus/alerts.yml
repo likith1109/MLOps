@@ -1,0 +1,58 @@
+groups:
+- name: interview-monitoring
+  interval: 5s
+  rules:
+  - alert: InterviewTelemetryDegraded
+    expr: interview_monitoring_ready{job="interview-backend"} == 0
+    for: 2m
+    labels:
+      severity: warning
+    annotations:
+      summary: Interview telemetry is degraded
+      description: Inspect backend telemetry readiness, logging failures and reference/dependency
+        setup.
+  - alert: InterviewMetricsTargetDown
+    expr: up{job="interview-backend"} == 0 or absent(up{job="interview-backend"})
+    for: 1m
+    labels:
+      severity: critical
+    annotations:
+      summary: Interview metrics cannot be scraped
+      description: Check the backend /metrics route, network and mounted Bearer credential;
+        do not disable authentication.
+  - alert: InterviewUserDataDrift
+    expr: (interview_data_drift_detected{job="interview-backend",source="user"} ==
+      1) and on(job,instance) (interview_monitoring_ready{job="interview-backend"}
+      == 1) and on(job,instance,model_version,source) ((time() - interview_monitoring_last_run_timestamp_seconds{job="interview-backend",source="user"})
+      < 120)
+    for: 1m
+    labels:
+      severity: warning
+    annotations:
+      summary: Sustained user input drift detected
+      description: Review actual reference/window evidence in the authenticated monitoring
+        API. No automatic model promotion is authorized.
+  - alert: InterviewUserPredictionDrift
+    expr: (interview_prediction_drift_detected{job="interview-backend",source="user"}
+      == 1) and on(job,instance) (interview_monitoring_ready{job="interview-backend"}
+      == 1) and on(job,instance,model_version,source) ((time() - interview_monitoring_last_run_timestamp_seconds{job="interview-backend",source="user"})
+      < 120)
+    for: 1m
+    labels:
+      severity: warning
+    annotations:
+      summary: Sustained user prediction drift detected
+      description: Review the same-model reference predictions and current window;
+        drift does not establish model performance loss.
+  - alert: InterviewUserAssessmentStale
+    expr: (interview_active_model{job="interview-backend"} == 1) and on(job,instance)
+      (interview_monitoring_ready{job="interview-backend"} == 1) unless on(job,instance,model_version)
+      (interview_monitoring_last_run_timestamp_seconds{job="interview-backend",source="user"}
+      > time() - 120)
+    for: 2m
+    labels:
+      severity: warning
+    annotations:
+      summary: User monitoring assessment is stale or absent
+      description: Check the assessment scheduler and persisted monitoring history
+        for the active version.

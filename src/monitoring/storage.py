@@ -257,12 +257,23 @@ class SQLiteStore:
                 "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'"
             )
         }
-        if tables != set(_TABLE_COLUMNS):
+        if tables not in (set(_TABLE_COLUMNS), {*_TABLE_COLUMNS, "monitoring_control"}):
             raise StorageError("unsupported_database_schema")
         for table, expected in _TABLE_COLUMNS.items():
             actual = tuple(row["name"] for row in connection.execute(f"PRAGMA table_info({table})"))
             if actual != expected:
                 raise StorageError("unsupported_database_schema")
+        if "monitoring_control" in tables:
+            columns = tuple(
+                row["name"] for row in connection.execute("PRAGMA table_info(monitoring_control)")
+            )
+            if columns != ("singleton", "schema_version", "reset_at"):
+                raise StorageError("unsupported_database_schema")
+            rows = connection.execute("SELECT * FROM monitoring_control").fetchall()
+            if len(rows) != 1 or rows[0]["singleton"] != 1 or rows[0]["schema_version"] != 1:
+                raise StorageError("unsupported_database_schema")
+            if rows[0]["reset_at"] is not None:
+                utc_timestamp(rows[0]["reset_at"])
 
     def append_prediction(self, event: PredictionEvent, vocabulary: FixedVocabulary | None) -> None:
         """Atomically bind training provenance and insert exactly one immutable event."""
@@ -525,3 +536,186 @@ class SQLiteStore:
             if connection.execute("PRAGMA wal_checkpoint(TRUNCATE)").fetchone()[0] != 0:
                 raise StorageError("retention_checkpoint_busy")
         return counts
+
+    def initialize_simulation_storage(self) -> None:
+        """Add the versioned Stage 1 control extension without changing core v1 rows."""
+        with self._connection() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            connection.execute(
+                "CREATE TABLE IF NOT EXISTS monitoring_control ("
+                "singleton INTEGER PRIMARY KEY CHECK(singleton=1),"
+                "schema_version INTEGER NOT NULL CHECK(schema_version=1), reset_at TEXT)"
+            )
+            connection.execute("INSERT OR IGNORE INTO monitoring_control VALUES(1,1,NULL)")
+            self._validate_schema(connection)
+            connection.commit()
+
+    def reserve_job(
+        self,
+        job: SimulationJob,
+        *,
+        source: Source,
+        scenario: str | None,
+        seed: int,
+        created_at: str,
+        capacity: int,
+    ) -> None:
+        """Serialize admission with reset and enforce capacity across connections."""
+        job.__post_init__()
+        source_context(source, scenario)
+        if source == "user" or job.status != "queued" or type(capacity) is not int or capacity < 1:
+            raise ValueError("Invalid simulation admission")
+        if type(seed) is not int or not 0 <= seed <= 4294967295:
+            raise ValueError("Invalid seed")
+        created_at = utc_timestamp(created_at)
+        with self._connection() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            active = connection.execute(
+                "SELECT COUNT(*) FROM simulation_jobs WHERE status IN ('queued','running')"
+            ).fetchone()[0]
+            if active >= capacity:
+                raise StorageConflict("job_capacity_exceeded")
+            connection.execute(
+                "INSERT INTO simulation_jobs VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
+                (*job.to_dict().values(), source, scenario, seed, created_at, created_at),
+            )
+            connection.commit()
+
+    def reset_simulation_window(self, *, timestamp: str) -> str:
+        """Advance both simulation boundaries atomically; retain every evidence row."""
+        timestamp = utc_timestamp(timestamp)
+        with self._connection() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            if connection.execute(
+                "SELECT 1 FROM simulation_jobs WHERE status IN ('queued','running') LIMIT 1"
+            ).fetchone():
+                raise StorageConflict("simulation_busy")
+            previous = connection.execute(
+                "SELECT reset_at FROM monitoring_control WHERE singleton=1"
+            ).fetchone()[0]
+            if previous is not None and timestamp < previous:
+                raise StorageConflict("state_conflict")
+            connection.execute("UPDATE monitoring_control SET reset_at=?", (timestamp,))
+            connection.commit()
+        return timestamp
+
+    def simulation_reset_at(self) -> str | None:
+        """Return the durable lower bound; user windows never use it."""
+        with self._connection() as connection:
+            return connection.execute("SELECT reset_at FROM monitoring_control").fetchone()[0]
+
+    def read_batch_events(
+        self,
+        *,
+        batch_id: str,
+        model_version: str,
+        source: Source,
+    ) -> tuple[PredictionEvent, ...]:
+        """Read authoritative logged metadata for one private server-generated batch."""
+        with self._connection() as connection:
+            rows = connection.execute(
+                "SELECT * FROM prediction_events WHERE batch_id=? AND model_version=? AND source=? "
+                "ORDER BY timestamp,prediction_id",
+                (batch_id, model_version, source),
+            ).fetchall()
+        return tuple(PredictionEvent(**dict(row)) for row in rows)
+
+    def list_predictions(
+        self,
+        *,
+        limit: int = 50,
+        offset: int = 0,
+        model_version: str | None = None,
+        predicted_quality: str | None = None,
+        source: str | None = None,
+        start_time: str | None = None,
+        end_time: str | None = None,
+    ) -> dict:
+        """Page metadata with a consistent count and exact, bound filters."""
+        conditions, values = [], []
+        for column, value, operator in (
+            ("model_version", model_version, "="),
+            ("predicted_quality", predicted_quality, "="),
+            ("source", source, "="),
+            ("timestamp", start_time, ">="),
+            ("timestamp", end_time, "<"),
+        ):
+            if value is not None:
+                conditions.append(f"{column}{operator}?")
+                values.append(value)
+        return self._page("prediction_events", conditions, values, limit, offset)
+
+    def list_history(
+        self,
+        *,
+        limit: int = 50,
+        offset: int = 0,
+        model_version: str | None = None,
+        source: str | None = None,
+    ) -> dict:
+        """Page complete assessments; reset intentionally does not erase history."""
+        conditions, values = [], []
+        for column, value in (("model_version", model_version), ("source", source)):
+            if value is not None:
+                conditions.append(f"{column}=?")
+                values.append(value)
+        return self._page("monitoring_assessments", conditions, values, limit, offset)
+
+    def _page(self, table: str, conditions: list, values: list, limit: int, offset: int) -> dict:
+        """Use only internal SQL identifiers and validate public pagination bounds."""
+        if type(limit) is not int or not 1 <= limit <= 200 or type(offset) is not int or offset < 0:
+            raise ValueError("Invalid pagination")
+        where = " WHERE " + " AND ".join(conditions) if conditions else ""
+        order = (
+            "timestamp DESC,prediction_id DESC"
+            if table == "prediction_events"
+            else "recorded_at DESC,result_id DESC"
+        )
+        with self._connection() as connection:
+            connection.execute("BEGIN")
+            total = connection.execute(f"SELECT COUNT(*) FROM {table}{where}", values).fetchone()[0]
+            rows = (
+                []
+                if offset > (1 << 63) - 1
+                else connection.execute(
+                    f"SELECT * FROM {table}{where} ORDER BY {order} LIMIT ? OFFSET ?",
+                    (*values, limit, offset),
+                ).fetchall()
+            )
+        items = [
+            PredictionEvent(**dict(row)).to_dict()
+            if table == "prediction_events"
+            else self._decode_assessment(row["assessment_json"]).to_dict()
+            for row in rows
+        ]
+        return {"items": items, "total": total, "limit": limit, "offset": offset}
+
+    @staticmethod
+    def _decode_assessment(payload: str) -> MonitoringAssessment:
+        """Validate stored aggregate JSON against the public immutable schema."""
+        try:
+            data = json.loads(payload)
+            data["features"] = tuple(FeatureAssessment(**item) for item in data["features"])
+            data["performance"] = Performance(**data["performance"])
+            data["window"] = MonitoringWindow(**data["window"])
+            return MonitoringAssessment(**data)
+        except (KeyError, TypeError, ValueError):
+            raise StorageError("invalid_assessment_storage") from None
+
+    def latest_assessment(
+        self,
+        *,
+        model_version: str,
+        source: Source,
+        feature_schema_version: str,
+        since: str | None = None,
+    ) -> MonitoringAssessment | None:
+        """Find the newest compatible assessment inside the current reset epoch."""
+        with self._connection() as connection:
+            row = connection.execute(
+                "SELECT assessment_json FROM monitoring_assessments WHERE model_version=? "
+                "AND source=? AND feature_schema_version=? AND (? IS NULL OR recorded_at>=?) "
+                "ORDER BY recorded_at DESC,result_id DESC LIMIT 1",
+                (model_version, source, feature_schema_version, since, since),
+            ).fetchone()
+        return None if row is None else self._decode_assessment(row[0])

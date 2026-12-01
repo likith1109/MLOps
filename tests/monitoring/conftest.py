@@ -24,6 +24,12 @@ from .reference_fixtures import (
 from .reference_fixtures import (
     reference_settings as reference_settings,
 )
+from .stage1_fixtures import (
+    job_environment as job_environment,
+)
+from .stage1_fixtures import (
+    simulation_settings as simulation_settings,
+)
 
 NOW = datetime(2026, 12, 1, tzinfo=timezone.utc)
 

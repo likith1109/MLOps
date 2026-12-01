@@ -28,6 +28,12 @@ def normalize_text(value: str) -> str | None:
     return _WHITESPACE.sub(" ", normalized).strip()
 
 
+def tokenize(value: str) -> list[str]:
+    """Expose the schema-1.0.0 tokenizer for controlled input transformations."""
+    normalized = normalize_text(value)
+    return [] if normalized is None else _WORDS.findall(normalized)
+
+
 @dataclass(frozen=True, slots=True)
 class FixedVocabulary:
     """Immutable training-token union held in memory; only provenance is persisted."""

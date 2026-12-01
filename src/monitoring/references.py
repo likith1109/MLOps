@@ -120,9 +120,25 @@ class TrainingCohort:
     records: tuple[Mapping[str, str], ...] = field(repr=False)
     question_count: int
     cohort_digest: str
+    human_labels: tuple[str, ...] = field(default=(), repr=False)
 
 
-def load_training_cohort(settings: ReferenceSettings) -> TrainingCohort:
+def _human_labels(rows: list[dict]) -> dict[int, str]:
+    """Read existing canonical human labels; remove them before reference hashing."""
+    labels = {}
+    for row in rows:
+        label = row.pop("quality_label")
+        if type(label) is int and 0 <= label < len(QUALITY_CLASSES):
+            label = QUALITY_CLASSES[label]
+        if label not in QUALITY_CLASSES:
+            raise ReferenceError("invalid_training_ground_truth")
+        labels[id(row)] = label
+    return labels
+
+
+def load_training_cohort(
+    settings: ReferenceSettings, *, include_human_labels: bool = False
+) -> TrainingCohort:
     """Read the hash-verified train file once and select whole question groups.
 
     Ranking uses SHA-256(seed, question_id), not process hash/random defaults.
@@ -139,7 +155,9 @@ def load_training_cohort(settings: ReferenceSettings) -> TrainingCohort:
     try:
         import pandas as pd
 
-        rows = pd.read_parquet(io.BytesIO(data), columns=list(_INPUT_COLUMNS)).to_dict("records")
+        columns = [*_INPUT_COLUMNS, *(["quality_label"] if include_human_labels else [])]
+        rows = pd.read_parquet(io.BytesIO(data), columns=columns).to_dict("records")
+        labels = _human_labels(rows) if include_human_labels else {}
         if not rows or any(
             not isinstance(row[name], str) or not row[name].strip()
             for row in rows
@@ -167,6 +185,7 @@ def load_training_cohort(settings: ReferenceSettings) -> TrainingCohort:
             tuple(MappingProxyType(dict(row)) for row in cohort),
             len(selected),
             canonical_digest(cohort),
+            tuple(labels[id(row)] for row in cohort) if include_human_labels else (),
         )
     except ReferenceError:
         raise

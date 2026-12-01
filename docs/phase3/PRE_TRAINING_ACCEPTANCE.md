@@ -1,12 +1,12 @@
 # Phase 3 pre-training approval
 
-**Status:** Proposed for approval. No candidate training, encoder downloads, package installs, test-partition predictions or external publication have started. The [reproduced B0 validation baseline](B0_BASELINE_VERIFICATION.md) anchors the proposed margins.
+**Status:** Approved for the initial candidate experiments. The [reproduced B0 validation baseline](B0_BASELINE_VERIFICATION.md) anchors the fixed margins. Access to the reused test partition, production approval, and external publication each require a separate checkpoint.
 
 ## Workstream checklist
 
 - [x] A. Repository and asset verification.
 - [x] B. Baseline regression and lexical weakness analysis. Semantic analysis follows encoder setup.
-- [ ] C. Approve the proposed protocol, quantitative criteria, budget and dependency plan below.
+- [x] C. Approve the protocol, quantitative criteria, budget and dependency plan below.
 - [x] D. Early shared inference handoff in PR #2.
 - [ ] E–G. Build semantic features, train candidates, freeze selections, evaluate the reused benchmark after approval and package releases.
 - [ ] H–I. Implement transactional lifecycle, governance and management APIs with the shared runtime.
@@ -19,7 +19,7 @@
 3. Apply every validation gate below to each candidate independently. Recommend the highest validation macro-F1 among eligible candidates, breaking ties by Good F1, Good recall and then smaller footprint. Keep B0 in service if neither qualifies. Treat the small question-group count as a limitation and show per-question error counts in aggregate, without exporting IDs or answer text.
 4. Freeze recipes, rankings, and artifact identities before requesting separate approval to score the reused test benchmark. Score the frozen candidates and B0 once there. Use the benchmark for a descriptive comparison and regression review, with no tuning from its results. Bring the full evidence back for the independent production-approval checkpoint.
 
-| Validation measure | Reproduced B0 | Proposed eligibility gate |
+| Validation measure | Reproduced B0 | Approved eligibility gate |
 |---|---:|---|
 | Macro-F1 | 0.377762 | At least +0.020 absolute over exact B0 |
 | Good recall | 0.181818 (6/33) | At least 9/33 on this fixed validation split |
@@ -30,7 +30,7 @@
 
 Report accuracy, per-class support and precision/recall/F1, ordered confusion matrices, and predicted class counts for every configuration. The Good precision and other-class guardrails limit gains through excessive Good predictions. Use full-precision values for comparisons.
 
-For a production recommendation also require a manifest-verified reproducible package, class and feature contract checks, deterministic repeated inference, train/serve preprocessing parity, no runtime downloads, verified local restart and rollback, and a clean frozen B0 regression run. Proposed resource gates are at most **500 MiB** for required bundle contents and **500 ms warm p95** for single-request inference on the demo laptop. Measure B0 and candidates with identical CPU settings and a fixed validation cohort, with ten warmups and 100 timed single predictions per model. Report cold-load time separately. These are proposed budgets and eligibility thresholds, not observed measurements.
+For a production recommendation also require a manifest-verified reproducible package, class and feature contract checks, deterministic repeated inference, train/serve preprocessing parity, no runtime downloads, verified local restart and rollback, and a clean frozen B0 regression run. Resource gates are at most **500 MiB** for required bundle contents and **500 ms warm p95** for single-request inference on the demo laptop. Measure B0 and candidates with identical CPU settings and a fixed validation cohort, with ten warmups and 100 timed single predictions per model. Report cold-load time separately.
 
 ## CPU experiment budget
 
@@ -42,6 +42,8 @@ Use up to **12 configurations across five folds**, or **60 CV fits**, plus one t
 | `3.0.0` / `P3-C2` | Starting from the selected C1 recipe, compare six variants: question-conditioned similarities, MPNet in place of MiniLM, fold-derived class weighting, removal of high-dimensional interactions while retaining scalar similarities, embeddings without the lexical block, and a paired variant using the two best CV improvements among question context, encoder swap and weighting. Rank only recipes that retain semantic features. If no eligible enhancement beats C1 in CV, preserve the measured result and carry forward the best distinct C2 recipe for comparison. |
 
 Use question text as an input only for the question-conditioned experiments. Train and serve with the same versioned pipeline. Review semantic similarity quartiles by class and compare representation errors with the lexical baseline after the encoder is available. Leave resampling, calibration and decision-threshold tuning outside the initial budget. Any later calibration requires a predeclared grouped out-of-fold procedure and a separate budget change.
+
+The semantic recipe includes reference-segment coverage and missing-information proxies from normalized encoder similarities. The lexical recipe includes reference-token coverage, missing-token fraction and answer-length ratios. Record Good-to-Excellent counts in every confusion matrix. Compare fitted recipe ablations across the approved grid and use mean replacement of individual numeric blocks on held-out predictions as supplementary sensitivity evidence. These features are proxies for aspects of relevance and completeness. They cannot establish factual correctness.
 
 ## Dependency and privacy plan
 

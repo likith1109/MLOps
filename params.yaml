@@ -341,6 +341,10 @@ phase3_governance:
   sqlite_timeout_seconds: 5
   audit_default_limit: 50
   audit_max_limit: 200
+  registry_sync_targets: {}
+  registry_retry_delays_seconds: [2, 10, 30, 120]
+  registry_poll_seconds: 1
+  registry_timeout_seconds: 10
 
 phase3_training:
   output_root: artifacts/phase3

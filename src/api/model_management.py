@@ -11,6 +11,7 @@ from pathlib import Path
 import re
 import sqlite3
 from threading import Lock
+from time import time
 from typing import Annotated, Any, Callable, Literal
 from uuid import uuid4
 
@@ -18,7 +19,8 @@ from fastapi import APIRouter, Header, HTTPException, Query
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 from src.api.model_runtime import ModelChangeEvent, RuntimeSnapshot, RuntimeState
-from src.governance.store import ActiveState, AuditRecord, GovernanceStore, RegistryStatus, StateConflict
+from src.governance.registry_sync import RegistryWorker, sync_registry_alias
+from src.governance.store import ActiveState, AuditRecord, GovernanceStore, RegistryIntent, RegistryStatus, StateConflict
 from src.utils.phase2_common import ROOT
 
 LOGGER = logging.getLogger(__name__)
@@ -169,6 +171,37 @@ class ModelManagement:
         self.token = os.environ.get('MLOPS_ADMIN_TOKEN', '').encode()
         self.initialized = False
         self.probe = params['phase2_api']['example_request']
+        self.targets = {} if demo_catalog is not None else self.config['registry_sync_targets']
+
+        def synchronize(intent: RegistryIntent) -> None:
+            """Recheck current authorization before resuming a persisted remote intent."""
+            reviewed = self.targets.get(intent.model_version)
+            entry = self.entries.get(intent.model_version)
+            if (reviewed is None or entry is None or entry.approval_status != 'approved'
+                    or reviewed['artifact'] != intent.artifact or reviewed['digest'] != intent.digest
+                    or entry.registry_artifact != intent.artifact):
+                raise ValueError('Persisted intent is no longer authorized')
+            sync_registry_alias(intent, base_url=params['phase2_retrieval']['base_url'],
+                                timeout=self.config['registry_timeout_seconds'])
+
+        self.registry = RegistryWorker(
+            self.store, self.lock, synchronize, self.runtime_version,
+            self.config['registry_retry_delays_seconds'], self.config['registry_poll_seconds'],
+        )
+
+    def runtime_version(self) -> str | None:
+        """Identify the actual published runtime for Registry work."""
+        active = self.runtime.capture()
+        return active.model_version if active else None
+
+    def start(self) -> None:
+        """Resume only configured, production-scoped Registry work."""
+        if self.targets and self.initialized:
+            self.registry.start()
+
+    def stop(self) -> None:
+        """Stop optional external synchronization on shutdown."""
+        self.registry.stop(self.config['registry_timeout_seconds'])
 
     def initialize(self) -> RuntimeSnapshot:
         """Recover the committed target, falling back to B0 only for an empty store."""
@@ -266,7 +299,12 @@ class ModelManagement:
                         raise ValueError('Smoke prediction class is invalid')
                 except Exception:
                     raise fault(503, 'service_unavailable', 'The reviewed model bundle is unavailable or invalid.') from None
-                state = ActiveState(entry.model_version, previous, timestamp, 'not_configured')
+                remote = self.targets.get(entry.model_version)
+                intent = None
+                if remote and entry.registry_artifact == remote['artifact']:
+                    intent = RegistryIntent(event_id, entry.model_version, remote['artifact'], remote['digest'],
+                                            'production', 0, time())
+                state = ActiveState(entry.model_version, previous, timestamp, 'pending' if intent else 'not_configured')
                 event = AuditRecord(event_id, timestamp, action, self.actor, previous, target,
                                     state.model_version, reason, 'success', None, state.registry_sync_status)
 
@@ -274,7 +312,7 @@ class ModelManagement:
                     """Commit before allowing the runtime to notify monitoring."""
                     if old is not snapshot or new is not proposed:
                         raise StateConflict('Runtime changed while staging')
-                    self.store.commit_transition(expected=current, state=state, event=event)
+                    self.store.commit_transition(expected=current, state=state, event=event, intent=intent)
                     return ModelChangeEvent(action, previous, new.model_version, timestamp, event_id)
 
                 self.runtime.commit_and_publish(proposed, commit=commit)

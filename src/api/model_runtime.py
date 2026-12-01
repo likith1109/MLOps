@@ -36,6 +36,7 @@ class RuntimeSnapshot:
     supported_classes: tuple[str, ...]
     question_used_as_feature: bool
     limitations: tuple[str, ...]
+    manifest_sha256: str | None = None
 
 
 LOGGER = logging.getLogger(__name__)

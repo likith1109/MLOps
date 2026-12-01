@@ -41,6 +41,19 @@ class StateConflict(RuntimeError):
     """The durable state changed since the transition was prepared."""
 
 
+@dataclass(frozen=True)
+class RegistryIntent:
+    """An immutable remote target plus durable retry progress."""
+
+    audit_id: str
+    model_version: str
+    artifact: str
+    digest: str
+    alias: str
+    attempts: int
+    due: float | None
+
+
 class GovernanceStore:
     """Open independent connections and atomically commit state and evidence."""
 
@@ -84,6 +97,16 @@ class GovernanceStore:
                     error_code TEXT,
                     registry_sync_status TEXT NOT NULL
                 );
+                CREATE TABLE IF NOT EXISTS registry_intent (
+                    singleton INTEGER PRIMARY KEY CHECK (singleton = 1),
+                    audit_id TEXT NOT NULL,
+                    model_version TEXT NOT NULL,
+                    artifact TEXT NOT NULL,
+                    digest TEXT NOT NULL,
+                    alias TEXT NOT NULL,
+                    attempts INTEGER NOT NULL,
+                    due REAL
+                );
             """)
 
     @staticmethod
@@ -113,6 +136,7 @@ class GovernanceStore:
 
     def commit_transition(
         self, *, expected: ActiveState | None, state: ActiveState, event: AuditRecord,
+        intent: RegistryIntent | None = None,
     ) -> None:
         """Commit transition and audit together, returning only after durability."""
         if (
@@ -121,6 +145,8 @@ class GovernanceStore:
             or event.previous_model_version != state.previous_model_version
             or event.timestamp != state.activated_at
             or event.registry_sync_status != state.registry_sync_status
+            or (intent is not None) != (state.registry_sync_status == 'pending')
+            or (intent is not None and (intent.audit_id, intent.model_version) != (event.audit_id, state.model_version))
         ):
             raise ValueError('Audit event does not identify the supplied model transition')
         with self._connection() as connection:
@@ -136,6 +162,35 @@ class GovernanceStore:
                     registry_sync_status = excluded.registry_sync_status
             """, astuple(state))
             self._insert_event(connection, event)
+            connection.execute('DELETE FROM registry_intent WHERE singleton = 1')
+            if intent is not None:
+                connection.execute('INSERT INTO registry_intent VALUES (1, ?, ?, ?, ?, ?, ?, ?)', astuple(intent))
+
+    def registry_intent(self) -> RegistryIntent | None:
+        """Read the retry cursor from the same persistent database as activation."""
+        with self._connection() as connection:
+            row = connection.execute("""
+                SELECT audit_id, model_version, artifact, digest, alias, attempts, due
+                FROM registry_intent WHERE singleton = 1
+            """).fetchone()
+        return RegistryIntent(*row) if row else None
+
+    def finish_registry_attempt(
+        self, intent: RegistryIntent, *, status: Literal['synced', 'failed'], next_attempt: float | None,
+    ) -> None:
+        """Update the active status and retry cursor without rewriting the transition audit."""
+        with self._connection() as connection:
+            connection.execute('BEGIN IMMEDIATE')
+            updated = connection.execute("""
+                UPDATE registry_intent SET attempts = attempts + 1, due = ?
+                WHERE singleton = 1 AND audit_id = ? AND attempts = ?
+            """, (next_attempt, intent.audit_id, intent.attempts))
+            if updated.rowcount != 1:
+                raise StateConflict('Registry intent was superseded')
+            connection.execute("""
+                UPDATE active_state SET registry_sync_status = ?
+                WHERE singleton = 1 AND model_version = ?
+            """, (status, intent.model_version))
 
     def append_audit(self, event: AuditRecord) -> None:
         """Record a failed operation or review decision separately from switching."""

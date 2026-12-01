@@ -147,10 +147,22 @@ def create_app(
     """Construct an app that attempts model loading exactly once per lifespan."""
     settings = settings or read_settings()
     params = load_params()
-    runtime_state = RuntimeState(on_model_changed)
+    monitoring = None
+    monitoring_path = os.environ.get('MLOPS_MONITORING_PARAMS' if _demo_catalog is None else 'MLOPS_DEMO_MONITORING_PARAMS')
+
+    def notify(event: ModelChangeEvent) -> None:
+        """Notify monitoring only after publication and retain the explicit handoff hook."""
+        try:
+            if monitoring is not None:
+                monitoring.set_runtime(event.model_version)
+        finally:
+            if on_model_changed is not None:
+                on_model_changed(event)
+
+    runtime_state = RuntimeState(notify)
     feature_schema_version = (
         load_params()['phase3_monitoring']['feature_schema_version']
-        if record_prediction is not None else None
+        if record_prediction is not None or monitoring_path else None
     )
 
     capture_runtime = runtime_state.capture
@@ -162,6 +174,7 @@ def create_app(
             predictor, predictor.manifest['bundle_version'], predictor.manifest['selected_configuration'],
             tuple(predictor.labels[key] for key in sorted(predictor.labels)),
             'question' in predictor.preprocessing['predictive_columns'], settings.limitations,
+            settings.expected_manifest_sha256,
         )
 
     def load_release(entry: CatalogEntry) -> RuntimeSnapshot:
@@ -181,7 +194,7 @@ def create_app(
         )
         return RuntimeSnapshot(predictor, entry.model_version, entry.configuration_id,
                                tuple(predictor.labels[key] for key in sorted(predictor.labels)),
-                               predictor.features.recipe.question, limitations)
+                               predictor.features.recipe.question, limitations, entry.digest)
 
     # The existing source-only image excludes new Phase 3 modules until Person 3 updates its allowlist.
     management = None
@@ -197,6 +210,14 @@ def create_app(
     elif _demo_catalog is not None or any(os.environ.get(key) for key in ('INTERVIEW_MODEL_CATALOG', 'MLOPS_GOVERNANCE_DB')):
         raise RuntimeError('Governance is configured but its runtime modules are missing')
 
+    def reject(version: str | None, source: PredictionSource, code: str) -> None:
+        """Record a pre-inference failure without changing the HTTP result."""
+        if monitoring is not None:
+            try:
+                monitoring.reject(version, source, code)
+            except Exception:
+                LOGGER.error('Monitoring rejected-attempt observation failed')
+
     def emit_prediction(
         payload: PredictionRequest,
         snapshot: RuntimeSnapshot,
@@ -205,17 +226,20 @@ def create_app(
         predicted_quality: str | None,
     ) -> None:
         """Send sanitized telemetry without affecting the inference outcome."""
-        if record_prediction is None or feature_schema_version is None:
+        if (record_prediction is None and monitoring is None) or feature_schema_version is None:
             return
         timestamp = datetime.now(timezone.utc).isoformat()
         features = MonitoringFeatures(feature_schema_version)
-        if extract_monitoring_features is not None:
+        if monitoring is not None or extract_monitoring_features is not None:
             try:
-                features = extract_monitoring_features(payload.candidate_answer, payload.reference_answer)
+                if monitoring is not None:
+                    features = MonitoringFeatures(**monitoring.features(payload.candidate_answer, payload.reference_answer))
+                elif extract_monitoring_features is not None:
+                    features = extract_monitoring_features(payload.candidate_answer, payload.reference_answer)
             except Exception:
                 LOGGER.error('Monitoring feature extraction failed')
         try:
-            record_prediction(PredictionEvent(
+            event = PredictionEvent(
                 **asdict(features),
                 prediction_id=str(uuid4()),
                 timestamp=timestamp,
@@ -228,7 +252,11 @@ def create_app(
                 ground_truth=context.ground_truth,
                 status='error' if predicted_quality is None else 'success',
                 error_code='prediction_failed' if predicted_quality is None else None,
-            ))
+            )
+            if monitoring is not None:
+                monitoring.complete(asdict(event))
+            elif record_prediction is not None:
+                record_prediction(event)
         except Exception:
             LOGGER.error('Prediction event write failed')
 
@@ -240,6 +268,7 @@ def create_app(
         try:
             clean_record(record, runtime.predictor.preprocessing)
         except ValueError:
+            reject(runtime.model_version, context.source, 'invalid_answer')
             LOGGER.info('Prediction rejected after preprocessing')
             raise HTTPException(status_code=422, detail={'code': 'invalid_answer', 'message': 'Answer is empty or invalid after preprocessing.'}) from None
         started = perf_counter()
@@ -259,17 +288,54 @@ def create_app(
     @asynccontextmanager
     async def lifespan(application: FastAPI) -> AsyncIterator[None]:
         """Verify and load once, entering degraded mode on any startup failure."""
+        nonlocal monitoring
         application.state.predictor = None
         try:
             snapshot = management.initialize() if management is not None else load_b0()
             runtime_state.set_lifespan_snapshot(snapshot)
             application.state.predictor = snapshot.predictor
+            if management is not None:
+                management.start()
             LOGGER.info('Model ready; version=%s', snapshot.model_version)
         except Exception as error:
             LOGGER.error('Model startup rejected (%s); model endpoints unavailable', type(error).__name__)
+        if monitoring_path and record_prediction is None and extract_monitoring_features is None:
+            try:
+                if monitoring is None:
+                    from src.api.monitoring_binding import MonitoringBinding
+
+                    def digest_for(version: str) -> str | None:
+                        """Read historical manifest pins from the trusted runtime catalog."""
+                        entry = management.entries.get(version) if management is not None else None
+                        if entry is not None:
+                            return entry.digest
+                        return settings.expected_manifest_sha256 if version == settings.expected_version else None
+
+                    isolation = {'isolated_root': management.store.path.parent} if _demo_catalog is not None and management is not None else {}
+                    monitoring = MonitoringBinding(
+                        ROOT / monitoring_path, capture_runtime, execute_prediction,
+                        lambda values: PredictionRequest.model_validate(values),
+                        lambda context: PredictionContext(**asdict(context)), digest_for, **isolation,
+                    )
+                    for router in monitoring.routers:
+                        application.include_router(router)
+                    application.openapi_schema = None
+                monitoring.start()
+                current = capture_runtime()
+                monitoring.set_runtime(current.model_version if current else None)
+            except Exception as error:
+                LOGGER.error('Monitoring startup unavailable (%s); inference remains independent', type(error).__name__)
         try:
             yield
         finally:
+            if monitoring is not None:
+                try:
+                    monitoring.stop()
+                    monitoring.set_runtime(None)
+                except Exception:
+                    LOGGER.error('Monitoring shutdown could not finish cleanly')
+            if management is not None:
+                management.stop()
             runtime_state.set_lifespan_snapshot(None)
             application.state.predictor = None
 
@@ -288,6 +354,8 @@ def create_app(
             return JSONResponse(status_code=422, content={'detail': {
                 'code': 'invalid_request', 'message': 'Request validation failed.',
             }})
+        if request.url.path == '/predict':
+            reject(None, 'user', 'invalid_request')
         errors = [{'loc': item['loc'], 'msg': item['msg'], 'type': item['type']} for item in error.errors()]
         return JSONResponse(status_code=422, content={'detail': errors})
 
@@ -315,6 +383,7 @@ def create_app(
         snapshot = capture_runtime()
         if snapshot is None:
             LOGGER.info('Prediction rejected: model unavailable')
+            reject(None, 'user', 'model_unavailable')
             raise unavailable()
         return execute_prediction(payload, runtime=snapshot, context=PredictionContext(source='user'))
 

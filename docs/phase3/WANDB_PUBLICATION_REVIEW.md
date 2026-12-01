@@ -42,7 +42,7 @@ The W&B project and Registry both reported private access. The 14 summaries belo
 
 The first private summary with an attached artifact was [`p3s25cf72b09fc483fd1f3c`](https://forge.coreweave.com/wandb/aroramahek21-r-v-c-e/interview-assistant-phase2/runs/p3s25cf72b09fc483fd1f3c). The flagged field was `contents["summary.json"].local_path` in `artifact/4726713451/wandb_manifest.json`. The SDK's default mutable upload copied the summary to a Windows staging directory, then exposed the absolute staging path and workstation username in this run-side manifest. The targeted scans found no credential or raw answer in that file. The summary and config were clean in those scans. This is exposure of internal workstation information within the private project.
 
-The clean replacement is [`p3r25cf72b09fc483fd1f3c`](https://forge.coreweave.com/wandb/aroramahek21-r-v-c-e/interview-assistant-phase2/runs/p3r25cf72b09fc483fd1f3c). The flagged private run and its artifact `aroramahek21-r-v-c-e/interview-assistant-phase2/phase3-summary-c2-mpnet:v0` still exist. Cleanup requires separate approval for exactly those two objects.
+The clean replacement is [`p3r25cf72b09fc483fd1f3c`](https://forge.coreweave.com/wandb/aroramahek21-r-v-c-e/interview-assistant-phase2/runs/p3r25cf72b09fc483fd1f3c). The flagged private run and its artifact `aroramahek21-r-v-c-e/interview-assistant-phase2/phase3-summary-c2-mpnet:v0` were removed on December 1 after explicit approval. A fresh remote client confirmed that both exact objects no longer resolved. All 14 clean summaries, including the replacement, remained accessible. All three immutable Registry references retained their digests and alias sets. The original offline run stream retained its SHA-256.
 
 ## Verified transport
 
@@ -75,3 +75,7 @@ B0 retained digest `6ff461f0f861ab0083dfbf1ef036503e` and its legacy release ali
 - Retrieved and scanned the source and link run records and files, and verified Registry metadata and manifest entries. [Source run](https://forge.coreweave.com/wandb/aroramahek21-r-v-c-e/interview-assistant-phase2/runs/p3reg-p3-c2-e0904923b0d7) ? [Registry linking run](https://forge.coreweave.com/wandb/aroramahek21-r-v-c-e/interview-assistant-phase2/runs/p3link-p3-c2-e0904923b0d7)
 
 Each candidate is a ZIP containing the original bundle files, including its model card, evaluation, dependency requirements and manifest. The inner manifest remains unchanged. The catalog uses the verified immutable Registry reference as separate evidence. When retrieving, use the private project credentials, download the exact Registry version, verify the archive SHA-256, then extract to a fresh directory and verify the manifest SHA-256 and every listed file. Use that extracted directory as the read-only model mount.
+
+The application catalog field `digest` for candidate releases is the frozen bundle manifest SHA-256. The Registry artifact digest is recorded separately in the release receipt above. Production serves a verified local bundle from its reviewed catalog and persisted SQLite state. The W&B automatic `latest` alias is outside the serving path. The demo has no Registry sync targets.
+
+[Private W&B experiment dashboard](https://forge.coreweave.com/wandb/aroramahek21-r-v-c-e/interview-assistant-phase2/runs)

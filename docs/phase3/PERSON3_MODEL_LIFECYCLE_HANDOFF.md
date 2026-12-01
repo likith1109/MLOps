@@ -57,3 +57,68 @@ In the Linux image, add Person 1's management, registry and monitoring-binding s
 3. On the isolated demo, send `POST /monitoring/run-normal` with `{"batch_size":100,"seed":42}`. Record the returned run ID and B0 version. While the run is queued or running, promote C1 using expected active version `1.0.0`. Send a new public prediction and verify C1 is serving. Poll `GET /monitoring/runs/{run_id}` to completion, and check that the simulation rows and observations remain attributed to B0. Confirm the logged row count matches completed predictions, with the configured retention and pagination applied.
 4. Run one controlled drift scenario through `POST /monitoring/induce-drift` with `{"batch_size":100,"seed":42,"scenario":"short_answers"}`. Confirm the job, reference binding, assessor status and dashboard match the actual recorded measurements. Restart the demo and verify persistence, reject C2, roll back to B0, and verify the audit order.
 5. Confirm the production service remains on B0 and the demo used separate SQLite and reference paths. Verify the Streamlit dashboard and Grafana from a browser with their own credentials. Record actual results before claiming end-to-end readiness.
+
+## Retrieve the three models on Linux
+
+Run from the repository root with Python 3.11+ and a fresh private destination. Install the pinned downloader with `python -m pip install -r requirements-model-retrieval.txt`. Authenticate interactively with `wandb login --host https://api.forge.coreweave.com` or inject `WANDB_API_KEY` through the deployment secret store for the retrieval job. The account needs read and download access to the private Registry collection and its backing project. Serving and demo processes need no W&B credential. Never include the retrieval credential in an image, Compose file, or transcript.
+
+```bash
+umask 077
+export MODEL_ROOT="$(mktemp -d)"
+python src/models/retrieve_model.py --destination "$MODEL_ROOT/b0"
+python - <<'PY'
+import os
+from pathlib import Path
+from zipfile import ZipFile
+
+import wandb
+from src.models.retrieve_model import digest, safe_relative, verify_bundle
+from src.utils.phase2_common import load_params
+
+root = Path(os.environ['MODEL_ROOT'])
+cfg = load_params()['phase2_retrieval']
+api = wandb.Api(overrides={'base_url': cfg['base_url']})
+collection = cfg['registry_reference'].rsplit(':', 1)[0]
+releases = (
+    ('v1', '2.0.0', 'P3-C1', 'aaeb9718ccdfedb972e9b821a011fe26',
+     '27792900a24d56442790e84715f377fffd1fcda459dd80dccf2374a68b376195',
+     '9e55dcb49e495765046882f6d621fd31befa65ca36978e2bcc3ad5b8c3622577'),
+    ('v2', '3.0.0', 'P3-C2', '0ae7553512b30ffba5ec08d9311d5f5a',
+     'cd3ec7de37479fde9e3dd534a8043990c362614fa163da0dc49cd0c6dfbef5d8',
+     'e0904923b0d705b4cd02619185b819be2e0d0588eae712b36b009724a6c35d7b'),
+)
+for registry_version, app_version, config, artifact_hash, zip_hash, manifest_hash in releases:
+    artifact = api.artifact(f'{collection}:{registry_version}', type='model')
+    name = f'{config.lower()}-bundle.zip'
+    if artifact.digest != artifact_hash or set(artifact.manifest.entries) != {name}:
+        raise SystemExit(f'{config}: Registry identity mismatch')
+    staging = root / f'{config.lower()}-download'
+    staging.mkdir()
+    artifact.download(root=str(staging), skip_cache=True)
+    archive = staging / name
+    if digest(archive) != zip_hash:
+        raise SystemExit(f'{config}: archive hash mismatch')
+    unpacked = staging / 'unverified'
+    unpacked.mkdir()
+    with ZipFile(archive) as bundle:
+        names = bundle.namelist()
+        if len(names) != 20 or len(set(names)) != 20:
+            raise SystemExit(f'{config}: archive file count mismatch')
+        for member in names:
+            destination = unpacked / safe_relative(member)
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            with destination.open('xb') as handle:
+                handle.write(bundle.read(member))
+    verify_bundle(unpacked, {**cfg, 'expected_version': app_version,
+                             'expected_configuration': config,
+                             'expected_manifest_sha256': manifest_hash,
+                             'expected_file_count': 20})
+    unpacked.rename(root / config.lower())
+PY
+```
+
+B0 retrieval checks the exact Registry digest, its 16-file manifest contract and every file hash using `params.yaml`. The candidates use the ZIP SHA-256, the frozen manifest SHA-256 and the exact 20-file inventory. [Immutable references and release receipts](WANDB_PUBLICATION_REVIEW.md)
+
+The models need no manual transfer. Exchange the reviewed catalog JSONs and monitoring YAML through the team’s private channel, and translate their paths to the deployed mounts. For upstream drift inputs, either mount the restricted, prepared reference files and the reviewed bindings or provision them from the team’s verified private training cohort as above. Supply Person 2's configured private simulation inputs separately. Registry model archives do not include those inputs or the governance databases. Use separate writable POSIX volumes for production governance, production monitoring and isolated demo state. Keep the release bundles, drift references and configuration mounts read-only once provisioned. Keep both catalogs' `registry_sync_targets` empty for rehearsal, and omit alias-write credentials from the demo.
+
+Against Person 3's combined Compose configuration, run `docker compose config --quiet`, `docker compose build`, and `docker compose up -d`. Run `docker compose ps` and `docker compose exec <api-service> python -m pip check` with the API service name reported by `docker compose config --services`. Confirm readiness with `curl --fail "$API_URL/health"` and inspect `curl --fail -H "Authorization: Bearer $MLOPS_ADMIN_TOKEN" "$API_URL/models/active"` from a trusted shell with the token already injected. Keep offline encoder variables enabled for serving, then run the isolated Linux integration acceptance sequence above. Record the actual Compose file, image digest, source commits and results.

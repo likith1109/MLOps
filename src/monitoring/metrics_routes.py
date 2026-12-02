@@ -12,7 +12,7 @@ from fastapi.security import HTTPBearer
 from starlette.responses import Response
 
 from src.api.monitoring_routes import AuthenticatedRoute
-from src.monitoring.jobs import MonitoringError
+from src.monitoring.errors import MonitoringError
 
 if TYPE_CHECKING:
     from src.monitoring.metrics import MonitoringMetrics

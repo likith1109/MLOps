@@ -18,6 +18,7 @@ from typing import Any
 from uuid import uuid4
 
 from src.monitoring.drift import DriftAssessor
+from src.monitoring.errors import MonitoringError
 from src.monitoring.references import ReferenceDistribution, TrainingCohort, sha256_identifier
 from src.monitoring.schemas import (
     FEATURE_NAMES,
@@ -34,15 +35,6 @@ from src.monitoring.simulation import SimulationSettings, plan_inputs
 from src.monitoring.storage import SQLiteStore, StorageConflict, StorageError
 
 LOGGER = logging.getLogger(__name__)
-
-
-class MonitoringError(RuntimeError):
-    """Static HTTP category only; never include exception messages or input text."""
-
-    def __init__(self, code: str, status: int) -> None:
-        """Expose a machine code and required HTTP status to the isolated router."""
-        super().__init__(code)
-        self.code, self.status = code, status
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

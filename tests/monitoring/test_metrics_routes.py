@@ -130,12 +130,13 @@ def test_metrics_demo_has_no_fake_runtime_predictions_or_job_recovery(tmp_path, 
         assert store.get_job(job.run_id).status == "queued"
 
 
-def test_mounting_metrics_preserves_actual_predict_validation(metric_environment, tmp_path):
+def test_mounting_metrics_preserves_actual_predict_validation(metric_environment, tmp_path, monkeypatch):
     from src.api.app import create_app, read_settings
 
     exporter, _ = metric_environment
     app = create_app(replace(read_settings(), bundle=tmp_path / "unavailable-private-bundle"))
-    app.include_router(create_metrics_router(exporter, token_provider=lambda: TOKEN))
+    monkeypatch.setenv("MLOPS_ADMIN_TOKEN", TOKEN)
+    app.dependency_overrides[app.state.metrics_provider] = lambda: exporter
     with TestClient(app) as client:
         response = client.post("/predict", json={"candidate_answer": "private-answer"})
         assert response.status_code == 422

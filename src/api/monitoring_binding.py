@@ -1,9 +1,9 @@
 """Compose the monitoring branch's real components without importing FastAPI app state."""
 from __future__ import annotations
 
+import os
 from dataclasses import asdict, replace
 from importlib.metadata import version
-import os
 from pathlib import Path
 from typing import Any, Callable
 
@@ -20,13 +20,16 @@ class MonitoringBinding:
                  *, isolated_root: Path | None = None) -> None:
         from src.api.monitoring_routes import create_monitoring_router
         from src.monitoring.config import load_settings
-        from src.monitoring.drift import DriftAssessor, EVIDENTLY_VERSION, load_drift_settings
+        from src.monitoring.drift import EVIDENTLY_VERSION, DriftAssessor, load_drift_settings
         from src.monitoring.jobs import InferenceAdapter, JobManager, RuntimeIdentity
         from src.monitoring.metrics import MonitoringMetrics, load_metrics_settings
-        from src.monitoring.metrics_routes import create_metrics_router
         from src.monitoring.references import (
-            bind_model_reference, load_reference, load_reference_settings, load_training_cohort,
-            prepare_reference, sha256_identifier,
+            bind_model_reference,
+            load_reference,
+            load_reference_settings,
+            load_training_cohort,
+            prepare_reference,
+            sha256_identifier,
         )
         from src.monitoring.service import MonitoringService
         from src.monitoring.simulation import load_simulation_settings
@@ -104,7 +107,7 @@ class MonitoringBinding:
             load_metrics_settings(path), self.telemetry.store,
             diagnostics=lambda: (self.telemetry.state(),), dependencies_ready=lambda: self.enabled,
         )
-        self.routers = (create_monitoring_router(self.manager), create_metrics_router(self.metrics))
+        self.routers = (create_monitoring_router(self.manager),)
 
     def start(self) -> None:
         """Initialize telemetry then recover the single job controller."""

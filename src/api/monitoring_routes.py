@@ -10,7 +10,7 @@ from __future__ import annotations
 import os
 import secrets
 from collections.abc import Callable
-from typing import Literal
+from typing import TYPE_CHECKING, Literal
 
 from fastapi import APIRouter, Depends, Request
 from fastapi.exceptions import RequestValidationError
@@ -19,9 +19,12 @@ from fastapi.security import HTTPBearer
 from pydantic import BaseModel, ConfigDict, Field, StrictInt, ValidationError
 from starlette.responses import JSONResponse
 
-from src.monitoring.jobs import JobManager, MonitoringError
+from src.monitoring.errors import MonitoringError
 from src.monitoring.schemas import QUALITY_CLASSES, SOURCES, identifier, utc_timestamp
 from src.monitoring.storage import StorageConflict, StorageError
+
+if TYPE_CHECKING:
+    from src.monitoring.jobs import JobManager
 
 _MESSAGES = {
     "authentication_required": "Administrator authentication is required.",

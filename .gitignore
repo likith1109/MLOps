@@ -115,6 +115,8 @@ notebooks/mlruns/
 
 # Phase 2 experiments: environments and all generated outputs
 .venv-experiments/
+.venv-phase3/
+artifacts/phase3/
 artifacts/phase2/
 wandb/
 

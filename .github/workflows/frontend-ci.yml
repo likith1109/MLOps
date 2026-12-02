@@ -2,12 +2,10 @@ name: Frontend CI
 
 "on":
   push:
-    branches: [phase-2-frontend-devops, phase-3-integration, main]
+    branches: [phase-2-frontend-devops, main]
     paths:
       - 'frontend/**'
-      - 'mlops_dashboard/**'
       - '.dockerignore'
-      - '.env.example'
       - 'compose.yaml'
       - 'compose.ghcr.yaml'
       - '.github/workflows/ghcr-delivery.yml'
@@ -20,9 +18,7 @@ name: Frontend CI
   pull_request:
     paths:
       - 'frontend/**'
-      - 'mlops_dashboard/**'
       - '.dockerignore'
-      - '.env.example'
       - 'compose.yaml'
       - 'compose.ghcr.yaml'
       - '.github/workflows/ghcr-delivery.yml'
@@ -56,18 +52,10 @@ jobs:
           cache-dependency-path: |
             frontend/requirements.txt
             frontend/requirements-dev.txt
-            mlops_dashboard/requirements.txt
-            mlops_dashboard/requirements-dev.txt
-      - name: Install frontend and dashboard test dependencies
-        run: >-
-          python -m pip install
-          -r frontend/requirements-dev.txt
-          -r mlops_dashboard/requirements-dev.txt
-          -r requirements-api-test.txt
+      - name: Install frontend test dependencies
+        run: python -m pip install -r frontend/requirements-dev.txt -r requirements-api-test.txt
       - name: Run frontend smoke tests
         run: python -m pytest -c frontend/pytest.ini frontend/tests
-      - name: Run MLOps dashboard tests
-        run: python -m pytest -c mlops_dashboard/pytest.ini mlops_dashboard/tests
       - name: Validate Compose configurations
         env:
           COMPOSE_MODEL_BUNDLE: artifacts/phase2/ci-missing-bundle
@@ -75,50 +63,34 @@ jobs:
           IMAGE_TAG: sha-${{ github.sha }}
         run: |
           docker compose -f compose.yaml config --quiet
-          docker compose -f compose.yaml --profile monitoring config --quiet
           docker compose -f compose.yaml -f frontend/compose.backend.example.yaml config --quiet
           docker compose -f compose.yaml -f compose.ghcr.yaml config --quiet
       - name: Build backend image (no private bundle)
         run: docker build --pull --file src/api/Dockerfile --tag interview-backend:ci .
       - name: Build frontend image
         run: docker build --pull --file frontend/Dockerfile --tag interview-frontend:ci .
-      - name: Build MLOps dashboard image
-        run: docker build --pull --file mlops_dashboard/Dockerfile --tag interview-mlops-dashboard:ci .
-      - name: Start frontend and dashboard containers
-        run: |
-          docker run --detach --name frontend-smoke interview-frontend:ci
-          docker run --detach --name mlops-dashboard-smoke \
-            -e MLOPS_ADMIN_TOKEN=ci-smoke-admin-token \
-            -e MLOPS_DASHBOARD_ACCESS_TOKEN=ci-smoke-gate-token \
-            interview-mlops-dashboard:ci
+      - name: Start frontend container
+        run: docker run --detach --name frontend-smoke interview-frontend:ci
       - name: Wait for container health
         shell: bash
         run: |
-          for container in frontend-smoke mlops-dashboard-smoke; do
-            healthy=false
-            for attempt in {1..30}; do
-              status=$(docker inspect --format '{{.State.Health.Status}}' "$container")
-              if [ "$status" = healthy ]; then
-                echo "$container container is healthy"
-                healthy=true
-                break
-              fi
-              if [ "$status" = unhealthy ]; then
-                break
-              fi
-              sleep 2
-            done
-            if [ "$healthy" != true ]; then
-              docker inspect "$container"
-              exit 1
+          for attempt in {1..30}; do
+            status=$(docker inspect --format '{{.State.Health.Status}}' frontend-smoke)
+            if [ "$status" = healthy ]; then
+              echo "Frontend container is healthy"
+              exit 0
             fi
+            if [ "$status" = unhealthy ]; then
+              break
+            fi
+            sleep 2
           done
+          docker inspect frontend-smoke
+          exit 1
       - name: Container logs and cleanup
         if: always()
         run: |
-          for container in frontend-smoke mlops-dashboard-smoke; do
-            if docker container inspect "$container" > /dev/null 2>&1; then
-              docker logs "$container"
-              docker rm --force "$container"
-            fi
-          done
+          if docker container inspect frontend-smoke > /dev/null 2>&1; then
+            docker logs frontend-smoke
+            docker rm --force frontend-smoke
+          fi

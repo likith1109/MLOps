@@ -144,7 +144,3 @@ wandb-config/
 # Combined frontend/API integration environment
 frontend/.venv-integration/
 frontend/.venv-ui311/
-
-# Separate MLOps dashboard environments & local runtime storage
-mlops_dashboard/.venv*/
-runtime/

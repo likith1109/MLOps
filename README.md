@@ -2,10 +2,6 @@
 
 Start with **[the teammate setup and Streamlit/API handoff](docs/phase2/teammate_handoff.md)**. It covers the verified private B0 v1.0.0 ZIP, checksum verification, isolated API installation and INTERVIEW_MODEL_BUNDLE. Model binaries and datasets are not in Git.
 
-## Phase 3 MLOps Dashboard & DevOps (Workstream 3)
-
-See **[the Phase 3 MLOps Dashboard & DevOps runbook](docs/phase3/dashboard_and_devops.md)** and **[the dashboard README](mlops_dashboard/README.md)** for the separate Streamlit administration dashboard (`port 8502`), Docker Compose profiles (`monitoring` for Prometheus `9090` / Grafana `3000`), `.env.example` secret requirements, and GHCR CI/CD integration based on [`docs/phase3/INTEGRATION_SPEC.md`](docs/phase3/INTEGRATION_SPEC.md).
-
 B0 is privately registered in W&B, but teammate Registry Viewer access is blocked by the current plan; use the private ZIP temporarily and do not run cloud retrieval yet. Nine historical experiment runs remain offline. Phase 1 source, DVC pipeline and MLflow records are preserved. This contribution adds experiments, Pytest, GX validation and local FastAPI inference; Docker, CI/CD, monitoring and deployment are outside this contribution.
 
 ---

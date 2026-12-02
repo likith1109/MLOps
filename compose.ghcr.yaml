@@ -7,6 +7,3 @@ services:
   frontend:
     image: ghcr.io/${GHCR_REPOSITORY:?Set lowercase owner/repository}/frontend:${IMAGE_TAG:?Set sha- followed by the full CI-tested commit SHA}
     build: !reset null
-  mlops-dashboard:
-    image: ghcr.io/${GHCR_REPOSITORY:?Set lowercase owner/repository}/mlops-dashboard:${IMAGE_TAG:?Set sha- followed by the full CI-tested commit SHA}
-    build: !reset null

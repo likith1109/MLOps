@@ -1,0 +1,60 @@
+# Isolated phase3demo override; no secret values. Setup is an explicit one-shot job.
+services:
+  backend:
+    image: interview-backend:phase3demo
+    ports: !override
+    - 127.0.0.1:18000:8000
+    volumes: !override
+    - ${PHASE3_MODEL_COPY}:/app/${COMPOSE_MODEL_BUNDLE}:ro,Z
+    - governance_data:/runtime/governance
+    - monitoring_data:/runtime/monitoring
+    - ./configs/phase3-local-demo/params.yaml:/etc/interview-monitoring/params.yaml:ro,Z
+    - monitoring_inputs:/runtime/monitoring-input:ro
+    environment:
+      MLOPS_MONITORING_PARAMS: /etc/interview-monitoring/params.yaml
+      MLOPS_MONITORING_DB: /runtime/monitoring/phase3demo/predictions.sqlite3
+      MLOPS_REFERENCE_DIR: /runtime/monitoring/phase3demo/references
+  frontend:
+    image: interview-frontend:phase3demo
+    ports: !override
+    - 127.0.0.1:18501:8501
+  mlops-dashboard:
+    image: interview-mlops-dashboard:phase3demo
+    ports: !override
+    - 127.0.0.1:18502:8502
+  prometheus:
+    ports: !override
+    - 127.0.0.1:19090:9090
+  grafana:
+    ports: !override
+    - 127.0.0.1:13000:3000
+  monitoring-setup:
+    image: interview-backend:phase3demo
+    profiles:
+    - monitoring-setup
+    user: 0:0
+    network_mode: none
+    entrypoint:
+    - python
+    - src/monitoring/prepare_local_deployment.py
+    command:
+    - --params
+    - /etc/interview-monitoring/params.yaml
+    - --container
+    environment:
+      MONITORING_RUNTIME_UID: ${COMPOSE_BACKEND_UID:-10001}
+      MONITORING_RUNTIME_GID: ${COMPOSE_BACKEND_GID:-10001}
+    volumes:
+    - ./configs/phase3-local-demo/params.yaml:/etc/interview-monitoring/params.yaml:ro,Z
+    - ./runtime/phase3demo-input/train.parquet:/source/train.parquet:ro,Z
+    - monitoring_inputs:/runtime/monitoring-input
+    - monitoring_data:/runtime/monitoring
+    security_opt:
+    - no-new-privileges:true
+    cap_drop:
+    - ALL
+    cap_add:
+    - CHOWN
+    - DAC_OVERRIDE
+volumes:
+  monitoring_inputs: {}

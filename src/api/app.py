@@ -1,16 +1,16 @@
 ﻿"""Local FastAPI adapter for the immutable Phase 2 B0 inference bundle."""
 from __future__ import annotations
 
+import logging
+import os
+import sys
 from contextlib import asynccontextmanager
 from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
 from importlib.util import find_spec
-import logging
-import os
 from pathlib import Path
-import sys
 from time import perf_counter
-from typing import AsyncIterator, Callable, Literal, TYPE_CHECKING
+from typing import TYPE_CHECKING, Any, AsyncIterator, Callable, Literal
 from uuid import uuid4
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
@@ -134,6 +134,18 @@ class ModelInfoResponse(BaseModel):
 def unavailable() -> HTTPException:
     """Return a clear operational failure without paths, exceptions or secrets."""
     return HTTPException(status_code=503, detail={'code': 'model_unavailable', 'message': 'Model bundle unavailable or invalid; check server setup.'})
+
+
+def register_metrics_router(
+    application: FastAPI, provider: Callable[[], Any],
+) -> Callable[[], Any]:
+    """Mount the existing protected endpoint independently of optional startup."""
+    if (find_spec('src.monitoring') is not None
+            and find_spec('src.monitoring.metrics_routes') is not None):
+        from src.monitoring.metrics_routes import create_metrics_router
+
+        application.include_router(create_metrics_router(metrics_provider=provider))
+    return provider
 
 
 def create_app(
@@ -346,6 +358,10 @@ def create_app(
     application.state.execute_prediction = execute_prediction
     if management is not None:
         application.include_router(management.router())
+
+    application.state.metrics_provider = register_metrics_router(
+        application, lambda: getattr(monitoring, 'metrics', None),
+    )
 
     @application.exception_handler(RequestValidationError)
     async def validation_error(request: Request, error: RequestValidationError) -> JSONResponse:

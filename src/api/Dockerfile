@@ -7,9 +7,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 WORKDIR /app
 COPY requirements-api.txt requirements-inference.txt /app/
 RUN python -m pip install -r requirements-api.txt \
-    && useradd --create-home --uid 10001 app \
-    && mkdir -p /runtime/models /runtime/governance /runtime/monitoring/references \
-    && chown -R app:app /runtime
+    && useradd --create-home --uid 10001 app
 COPY --chown=app:app params.yaml /app/
 COPY --chown=app:app src/__init__.py /app/src/
 COPY --chown=app:app src/api/ /app/src/api/

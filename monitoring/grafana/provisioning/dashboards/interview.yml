@@ -1,0 +1,11 @@
+apiVersion: 1
+providers:
+- name: interview-phase3
+  orgId: 1
+  folder: Interview Assistant
+  type: file
+  disableDeletion: true
+  allowUiUpdates: false
+  updateIntervalSeconds: 5
+  options:
+    path: /var/lib/grafana/dashboards

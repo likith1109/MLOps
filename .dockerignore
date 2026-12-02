@@ -8,6 +8,15 @@
 !frontend/api_client.py
 !frontend/config.py
 !frontend/question_bank.py
+!frontend/components.py
+!frontend/future.py
+!frontend/pages.py
+!frontend/practice.py
+!frontend/theme.py
+!frontend/navigation.py
+!frontend/session.py
+!frontend/.streamlit/
+!frontend/.streamlit/config.toml
 !frontend/params.yaml
 !frontend/questions.yaml
 

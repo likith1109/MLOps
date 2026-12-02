@@ -1,0 +1,53 @@
+# Synthetic component-test settings; not deployment calibration.
+phase2_validation:
+  train_path: train.parquet
+phase2_experiments:
+  train_sha256: '0000000000000000000000000000000000000000000000000000000000000000'
+phase3_monitoring:
+  reference:
+    dataset_path: train.parquet
+    expected_sha256: '0000000000000000000000000000000000000000000000000000000000000000'
+    dataset_id: synthetic-training-fixture
+    dataset_revision: fixture-v1
+    partition: train
+    reference_dir: private-references
+    selection_seed: 42
+    max_questions: null
+  drift:
+    minimum_sample_size: 30
+    window_size: 100
+    numerical_method: ks
+    feature_thresholds:
+      candidate_word_count: 0.05
+      candidate_char_count: 0.05
+      reference_word_count: 0.05
+      reference_char_count: 0.05
+      lexical_similarity: 0.05
+      lexical_oov_ratio: 0.05
+    drift_share: 0.5
+    prediction_method: jensenshannon
+    prediction_threshold: 0.1
+  database_path: scratch/predictions.sqlite3
+  sqlite_busy_timeout_ms: 2000
+  prediction_retention_days: 30
+  error_retention_days: 30
+  assessment_retention_days: null
+  job_retention_days: null
+  simulation:
+    max_batch_size: 200
+    workers: 1
+    queued_jobs: 1
+    monitoring_interval_seconds: 30
+    periodic_user_assessments: false
+    short_word_count: 1
+    long_repetitions: 20
+    max_candidate_chars: 12000
+    unrelated_words:
+    - pineapple
+    - saxophone
+    - volcano
+    - astronaut
+    unrelated_word_count: 60
+    vocabulary_prefix: zzmonitoring
+    vocabulary_word_count: 60
+    quality_target: Poor

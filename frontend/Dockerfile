@@ -20,7 +20,10 @@ RUN python -m pip install --no-cache-dir -r frontend/requirements.txt \
 # Explicit copies keep tests, secrets and ML files out of the runtime image.
 COPY --chown=app:app frontend/__init__.py frontend/app.py frontend/api_client.py \
     frontend/config.py frontend/question_bank.py /app/frontend/
+COPY --chown=app:app frontend/components.py frontend/future.py frontend/pages.py \
+    frontend/practice.py frontend/theme.py frontend/navigation.py frontend/session.py /app/frontend/
 COPY --chown=app:app frontend/params.yaml frontend/questions.yaml /app/frontend/
+COPY --chown=app:app frontend/.streamlit/config.toml /app/frontend/.streamlit/config.toml
 
 USER app
 EXPOSE 8501

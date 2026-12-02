@@ -1,4 +1,92 @@
-# Interview Studio: Fedora integration runbook
+# Interview Studio: Phase 3 visual second pass
+
+A compact dark workspace built with Streamlit and the unchanged FastAPI client.
+Navigation uses real icon buttons, grouped sections and a visible active page.
+Dashboard, Practice, Voice Interview, My Progress, MLOps Monitor and About share
+native theme tokens, reusable cards and responsive Streamlit columns. The
+minimum frontend version is Streamlit 1.67, matching the tested runtime and its
+app-local `.streamlit/config.toml` support. Fonts use a local system stack; no
+remote font service or frontend framework is required.
+
+The dashboard includes working feature actions, onboarding and recent practice.
+Only successful evaluations from this browser session appear in activity;
+demo entries are explicitly simulated. Timestamps come from evaluation time.
+Activity stores topic, category, source, model version and time, not answer text.
+Drafts and topic selection survive page navigation within the current session.
+Reloading or disconnecting may reset everything; there is no durable interview
+history, saved session system, aggregate skill metric or progress chart.
+
+Voice capture/transcription is not implemented. Its page explains the planned
+record → review → submit flow and offers a functioning typed-practice action.
+MLOps Monitor makes no monitoring calls and displays no drift or governance
+metrics. Those integrations belong to the responsible team.
+
+The strict `/predict` payload and response handling are unchanged. Categories
+and model versions are displayed as returned, with the experimental-model-risk
+disclaimer. No frontend inference, similarity scoring, confidence calculation or
+personalized model feedback is performed. Mock mode remains an explicit demo.
+
+## Fedora preview on port 8502
+
+Keep the running Phase 2 Docker services in place. Start a separate local
+Streamlit process from the repository root, using Python 3.11:
+
+```bash
+cd /home/likithshashidhar/MLOps
+git branch --show-current  # Must show phase-3-frontend.
+python3.11 -m venv frontend/.venv-ui311
+frontend/.venv-ui311/bin/python -m pip install -r frontend/requirements-dev.txt
+export FRONTEND_MODE=api
+export BACKEND_URL=http://127.0.0.1:8000
+frontend/.venv-ui311/bin/python -m streamlit run frontend/app.py --server.address 127.0.0.1 --server.port 8502
+```
+
+Open **http://127.0.0.1:8502**. The existing FastAPI service must be reachable
+for evaluation. API mode selection does not assert backend readiness. To preview
+without API calls, set `FRONTEND_MODE=mock` before launching. Stop only this local
+preview with Ctrl+C; there is no need to restart or bring down Docker services.
+
+## Frontend checks
+
+```bash
+frontend/.venv-ui311/bin/python -m pytest -c frontend/pytest.ini frontend/tests/test_frontend.py frontend/tests/test_redesign.py
+```
+
+The tests cover native navigation/active states, exact HTTP request fields,
+returned categories, risk messaging, stale-result removal, transport errors,
+draft/topic restoration, actual session activity and offline future pages.
+Transport fixtures test UI presentation, not model accuracy. The separate
+API integration suite and private bundle runbook remain below.
+
+## Module boundaries and packaging
+
+- `app.py`: initialization and page routing.
+- `navigation.py`: real navigation buttons and explicit evaluation-source control.
+- `.streamlit/config.toml`: app-local native dark theme; no server overrides.
+- `theme.py`: layout details scoped to our own classes and keyed containers.
+- `pages.py`: dashboard and About; feature actions are supported Streamlit buttons.
+- `practice.py`: question/answer split panels and API evaluation workflow.
+- `components.py`: shared page hierarchy, actions, guidance and result comparison.
+- `session.py`: ephemeral evaluation activity, separate from future durable sessions.
+- `future.py`: voice, progress and monitoring page boundaries.
+- `api_client.py`, `config.py`, `params.yaml`, `question_bank.py`: unchanged contract,
+  runtime configuration and curated content loaders.
+
+The frontend Dockerfile explicitly copies every UI module and the app-local
+Streamlit theme. Matching narrow `.dockerignore` entries allow only these new
+files into the context; existing secret/artifact exclusions are preserved. The
+Python base image, user, dependencies installation flow, environment variables,
+ports, health check and startup command are unchanged. Backend Docker, Compose
+and Phase 2 CI/CD configuration are unchanged.
+
+Optional build checks (do not restart existing containers):
+
+```bash
+sudo docker build --check -f frontend/Dockerfile .
+sudo docker build -f frontend/Dockerfile -t interview-frontend:phase3-preview .
+```
+
+## Existing Fedora integration runbook
 
 Run from the repository root. Use Python 3.11 (`python3.11 --version`), matching
 the private bundle's runtime family. The backend and frontend use separate

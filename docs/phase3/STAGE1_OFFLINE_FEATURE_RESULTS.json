@@ -1,0 +1,428 @@
+{
+  "mode": "offline_features_only_no_model_inference",
+  "evidently_version": "0.7.23",
+  "dataset_sha256": "f8918ad16e914f231c979144282e02e3326b83207b75b038d1ec9a7d6db6a894",
+  "cohort_digest": "7c4674319f35fd176e74ad3fbd3c1130b6883e6dc9f18e769a335d517abf02a6",
+  "reference_id": "06ffe7eb19aa8e332347896627456e25a6974aef08ddbb87a512618d6578318a",
+  "reference_rows": 1561,
+  "vocabulary_digest": "57586b09f218a52a517f314165f7072da4e3f20f6ea5bc85c0cfd263e09e3791",
+  "feature_schema_version": "1.0.0",
+  "seed": 42,
+  "batch_size": 100,
+  "policy": {
+    "minimum_sample_size": 30,
+    "window_size": 100,
+    "numerical_method": "ks",
+    "feature_thresholds": {
+      "candidate_char_count": 0.05,
+      "candidate_word_count": 0.05,
+      "lexical_oov_ratio": 0.05,
+      "lexical_similarity": 0.05,
+      "reference_char_count": 0.05,
+      "reference_word_count": 0.05
+    },
+    "drift_share": 0.5,
+    "prediction_method": "jensenshannon",
+    "prediction_threshold": 0.1
+  },
+  "prediction_drift_status": "unavailable",
+  "model_version": null,
+  "results": {
+    "normal": {
+      "features": {
+        "candidate_word_count": {
+          "reference_support": 1561,
+          "current_support": 100,
+          "reference_mean": 21.44522741832159,
+          "current_mean": 23.73,
+          "method": "ks",
+          "score": 0.6840473989598388,
+          "threshold": 0.05,
+          "drift_detected": false
+        },
+        "candidate_char_count": {
+          "reference_support": 1561,
+          "current_support": 100,
+          "reference_mean": 119.15566944266496,
+          "current_mean": 131.12,
+          "method": "ks",
+          "score": 0.5446082933297929,
+          "threshold": 0.05,
+          "drift_detected": false
+        },
+        "reference_word_count": {
+          "reference_support": 1561,
+          "current_support": 100,
+          "reference_mean": 17.030108904548367,
+          "current_mean": 16.84,
+          "method": "ks",
+          "score": 0.9686599459683972,
+          "threshold": 0.05,
+          "drift_detected": false
+        },
+        "reference_char_count": {
+          "reference_support": 1561,
+          "current_support": 100,
+          "reference_mean": 95.63100576553491,
+          "current_mean": 95.62,
+          "method": "ks",
+          "score": 0.601424638658923,
+          "threshold": 0.05,
+          "drift_detected": false
+        },
+        "lexical_similarity": {
+          "reference_support": 1561,
+          "current_support": 100,
+          "reference_mean": 0.26700856183021654,
+          "current_mean": 0.2831641472315141,
+          "method": "ks",
+          "score": 0.4390413933124742,
+          "threshold": 0.05,
+          "drift_detected": false
+        },
+        "lexical_oov_ratio": {
+          "reference_support": 1561,
+          "current_support": 100,
+          "reference_mean": 0.0,
+          "current_mean": 0.0,
+          "method": "ks",
+          "score": 1.0,
+          "threshold": 0.05,
+          "drift_detected": false
+        }
+      },
+      "drifted_feature_count": 0,
+      "data_drift_status": "no_drift"
+    },
+    "short_answers": {
+      "features": {
+        "candidate_word_count": {
+          "reference_support": 1561,
+          "current_support": 100,
+          "reference_mean": 21.44522741832159,
+          "current_mean": 1.0,
+          "method": "ks",
+          "score": 3.588988365728343e-163,
+          "threshold": 0.05,
+          "drift_detected": true
+        },
+        "candidate_char_count": {
+          "reference_support": 1561,
+          "current_support": 100,
+          "reference_mean": 119.15566944266496,
+          "current_mean": 3.58,
+          "method": "ks",
+          "score": 1.2634158882507136e-151,
+          "threshold": 0.05,
+          "drift_detected": true
+        },
+        "reference_word_count": {
+          "reference_support": 1561,
+          "current_support": 100,
+          "reference_mean": 17.030108904548367,
+          "current_mean": 16.84,
+          "method": "ks",
+          "score": 0.9686599459683972,
+          "threshold": 0.05,
+          "drift_detected": false
+        },
+        "reference_char_count": {
+          "reference_support": 1561,
+          "current_support": 100,
+          "reference_mean": 95.63100576553491,
+          "current_mean": 95.62,
+          "method": "ks",
+          "score": 0.601424638658923,
+          "threshold": 0.05,
+          "drift_detected": false
+        },
+        "lexical_similarity": {
+          "reference_support": 1561,
+          "current_support": 100,
+          "reference_mean": 0.26700856183021654,
+          "current_mean": 0.05258479267774597,
+          "method": "ks",
+          "score": 5.416971641771821e-55,
+          "threshold": 0.05,
+          "drift_detected": true
+        },
+        "lexical_oov_ratio": {
+          "reference_support": 1561,
+          "current_support": 100,
+          "reference_mean": 0.0,
+          "current_mean": 0.0,
+          "method": "ks",
+          "score": 1.0,
+          "threshold": 0.05,
+          "drift_detected": false
+        }
+      },
+      "drifted_feature_count": 3,
+      "data_drift_status": "drift_detected"
+    },
+    "long_answers": {
+      "features": {
+        "candidate_word_count": {
+          "reference_support": 1561,
+          "current_support": 100,
+          "reference_mean": 21.44522741832159,
+          "current_mean": 474.6,
+          "method": "ks",
+          "score": 6.252369930374153e-122,
+          "threshold": 0.05,
+          "drift_detected": true
+        },
+        "candidate_char_count": {
+          "reference_support": 1561,
+          "current_support": 100,
+          "reference_mean": 119.15566944266496,
+          "current_mean": 2641.4,
+          "method": "ks",
+          "score": 2.595963918986739e-131,
+          "threshold": 0.05,
+          "drift_detected": true
+        },
+        "reference_word_count": {
+          "reference_support": 1561,
+          "current_support": 100,
+          "reference_mean": 17.030108904548367,
+          "current_mean": 16.84,
+          "method": "ks",
+          "score": 0.9686599459683972,
+          "threshold": 0.05,
+          "drift_detected": false
+        },
+        "reference_char_count": {
+          "reference_support": 1561,
+          "current_support": 100,
+          "reference_mean": 95.63100576553491,
+          "current_mean": 95.62,
+          "method": "ks",
+          "score": 0.601424638658923,
+          "threshold": 0.05,
+          "drift_detected": false
+        },
+        "lexical_similarity": {
+          "reference_support": 1561,
+          "current_support": 100,
+          "reference_mean": 0.26700856183021654,
+          "current_mean": 0.2831641472315141,
+          "method": "ks",
+          "score": 0.4390413933124742,
+          "threshold": 0.05,
+          "drift_detected": false
+        },
+        "lexical_oov_ratio": {
+          "reference_support": 1561,
+          "current_support": 100,
+          "reference_mean": 0.0,
+          "current_mean": 0.0,
+          "method": "ks",
+          "score": 1.0,
+          "threshold": 0.05,
+          "drift_detected": false
+        }
+      },
+      "drifted_feature_count": 2,
+      "data_drift_status": "no_drift"
+    },
+    "unrelated_answers": {
+      "features": {
+        "candidate_word_count": {
+          "reference_support": 1561,
+          "current_support": 100,
+          "reference_mean": 21.44522741832159,
+          "current_mean": 60.0,
+          "method": "ks",
+          "score": 1.4006177077727364e-129,
+          "threshold": 0.05,
+          "drift_detected": true
+        },
+        "candidate_char_count": {
+          "reference_support": 1561,
+          "current_support": 100,
+          "reference_mean": 119.15566944266496,
+          "current_mean": 568.92,
+          "method": "ks",
+          "score": 3.4655503508121357e-155,
+          "threshold": 0.05,
+          "drift_detected": true
+        },
+        "reference_word_count": {
+          "reference_support": 1561,
+          "current_support": 100,
+          "reference_mean": 17.030108904548367,
+          "current_mean": 16.84,
+          "method": "ks",
+          "score": 0.9686599459683972,
+          "threshold": 0.05,
+          "drift_detected": false
+        },
+        "reference_char_count": {
+          "reference_support": 1561,
+          "current_support": 100,
+          "reference_mean": 95.63100576553491,
+          "current_mean": 95.62,
+          "method": "ks",
+          "score": 0.601424638658923,
+          "threshold": 0.05,
+          "drift_detected": false
+        },
+        "lexical_similarity": {
+          "reference_support": 1561,
+          "current_support": 100,
+          "reference_mean": 0.26700856183021654,
+          "current_mean": 0.0,
+          "method": "ks",
+          "score": 3.588988365728343e-163,
+          "threshold": 0.05,
+          "drift_detected": true
+        },
+        "lexical_oov_ratio": {
+          "reference_support": 1561,
+          "current_support": 100,
+          "reference_mean": 0.0,
+          "current_mean": 1.0,
+          "method": "ks",
+          "score": 3.588988365728343e-163,
+          "threshold": 0.05,
+          "drift_detected": true
+        }
+      },
+      "drifted_feature_count": 4,
+      "data_drift_status": "drift_detected"
+    },
+    "vocabulary_shift": {
+      "features": {
+        "candidate_word_count": {
+          "reference_support": 1561,
+          "current_support": 100,
+          "reference_mean": 21.44522741832159,
+          "current_mean": 60.0,
+          "method": "ks",
+          "score": 1.4006177077727364e-129,
+          "threshold": 0.05,
+          "drift_detected": true
+        },
+        "candidate_char_count": {
+          "reference_support": 1561,
+          "current_support": 100,
+          "reference_mean": 119.15566944266496,
+          "current_mean": 1739.0,
+          "method": "ks",
+          "score": 3.588988365728343e-163,
+          "threshold": 0.05,
+          "drift_detected": true
+        },
+        "reference_word_count": {
+          "reference_support": 1561,
+          "current_support": 100,
+          "reference_mean": 17.030108904548367,
+          "current_mean": 16.84,
+          "method": "ks",
+          "score": 0.9686599459683972,
+          "threshold": 0.05,
+          "drift_detected": false
+        },
+        "reference_char_count": {
+          "reference_support": 1561,
+          "current_support": 100,
+          "reference_mean": 95.63100576553491,
+          "current_mean": 95.62,
+          "method": "ks",
+          "score": 0.601424638658923,
+          "threshold": 0.05,
+          "drift_detected": false
+        },
+        "lexical_similarity": {
+          "reference_support": 1561,
+          "current_support": 100,
+          "reference_mean": 0.26700856183021654,
+          "current_mean": 0.0,
+          "method": "ks",
+          "score": 3.588988365728343e-163,
+          "threshold": 0.05,
+          "drift_detected": true
+        },
+        "lexical_oov_ratio": {
+          "reference_support": 1561,
+          "current_support": 100,
+          "reference_mean": 0.0,
+          "current_mean": 1.0,
+          "method": "ks",
+          "score": 3.588988365728343e-163,
+          "threshold": 0.05,
+          "drift_detected": true
+        }
+      },
+      "drifted_feature_count": 4,
+      "data_drift_status": "drift_detected"
+    },
+    "quality_distribution_shift": {
+      "features": {
+        "candidate_word_count": {
+          "reference_support": 1561,
+          "current_support": 100,
+          "reference_mean": 21.44522741832159,
+          "current_mean": 10.65,
+          "method": "ks",
+          "score": 1.1693792360021555e-14,
+          "threshold": 0.05,
+          "drift_detected": true
+        },
+        "candidate_char_count": {
+          "reference_support": 1561,
+          "current_support": 100,
+          "reference_mean": 119.15566944266496,
+          "current_mean": 58.43,
+          "method": "ks",
+          "score": 1.87523886921898e-17,
+          "threshold": 0.05,
+          "drift_detected": true
+        },
+        "reference_word_count": {
+          "reference_support": 1561,
+          "current_support": 100,
+          "reference_mean": 17.030108904548367,
+          "current_mean": 11.58,
+          "method": "ks",
+          "score": 1.2127698176141625e-09,
+          "threshold": 0.05,
+          "drift_detected": true
+        },
+        "reference_char_count": {
+          "reference_support": 1561,
+          "current_support": 100,
+          "reference_mean": 95.63100576553491,
+          "current_mean": 67.65,
+          "method": "ks",
+          "score": 1.0068555185648426e-10,
+          "threshold": 0.05,
+          "drift_detected": true
+        },
+        "lexical_similarity": {
+          "reference_support": 1561,
+          "current_support": 100,
+          "reference_mean": 0.26700856183021654,
+          "current_mean": 0.13633743353222758,
+          "method": "ks",
+          "score": 1.4317414619483862e-12,
+          "threshold": 0.05,
+          "drift_detected": true
+        },
+        "lexical_oov_ratio": {
+          "reference_support": 1561,
+          "current_support": 100,
+          "reference_mean": 0.0,
+          "current_mean": 0.0,
+          "method": "ks",
+          "score": 1.0,
+          "threshold": 0.05,
+          "drift_detected": false
+        }
+      },
+      "drifted_feature_count": 5,
+      "data_drift_status": "drift_detected"
+    }
+  }
+}

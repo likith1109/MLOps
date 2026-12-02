@@ -1,0 +1,82 @@
+# Local demo policy only. Shared params.yaml remains owner-coordinated.
+phase2_experiments:
+  train_sha256: f8918ad16e914f231c979144282e02e3326b83207b75b038d1ec9a7d6db6a894
+phase2_validation:
+  train_path: ../../../data/processed/train.parquet
+phase3_monitoring:
+  assessment_retention_days: null
+  database_path: /tmp/interview-monitoring-stage1/predictions.sqlite3
+  drift:
+    drift_share: 0.5
+    feature_thresholds:
+      candidate_char_count: 0.05
+      candidate_word_count: 0.05
+      lexical_oov_ratio: 0.05
+      lexical_similarity: 0.05
+      reference_char_count: 0.05
+      reference_word_count: 0.05
+    minimum_sample_size: 30
+    numerical_method: ks
+    prediction_method: jensenshannon
+    prediction_threshold: 0.1
+    window_size: 100
+  error_retention_days: 30
+  job_retention_days: null
+  prediction_retention_days: 30
+  reference:
+    dataset_id: mohler-train
+    dataset_path: ../../../data/processed/train.parquet
+    dataset_revision: f8918ad16e914f231c979144282e02e3326b83207b75b038d1ec9a7d6db6a894
+    expected_sha256: f8918ad16e914f231c979144282e02e3326b83207b75b038d1ec9a7d6db6a894
+    max_questions: null
+    partition: train
+    reference_dir: /tmp/interview-monitoring-stage1/references
+    selection_seed: 42
+  simulation:
+    long_repetitions: 20
+    max_batch_size: 200
+    max_candidate_chars: 12000
+    monitoring_interval_seconds: 30
+    periodic_user_assessments: true
+    quality_target: Poor
+    queued_jobs: 1
+    short_word_count: 1
+    unrelated_word_count: 60
+    unrelated_words:
+    - pineapple
+    - saxophone
+    - volcano
+    - astronaut
+    vocabulary_prefix: zzmonitoring
+    vocabulary_word_count: 60
+    workers: 1
+  sqlite_busy_timeout_ms: 2000
+  demo:
+    host: 127.0.0.1
+    port: 8001
+    seed: 42
+    batch_size: 100
+    report_path: ../../../docs/phase3/STAGE1_OFFLINE_FEATURE_RESULTS.json
+  metrics:
+    max_observed_events: 100000
+    model_versions:
+    - 1.0.0
+    - 2.0.0
+    - 3.0.0
+    feature_schema_version: 1.0.0
+    inference_buckets_seconds:
+    - 0.001
+    - 0.005
+    - 0.01
+    - 0.025
+    - 0.05
+    - 0.1
+    - 0.25
+    - 0.5
+    - 1
+    - 2.5
+    - 5
+    - 10
+  metrics_demo:
+    host: 127.0.0.1
+    port: 8002

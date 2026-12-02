@@ -1,0 +1,58 @@
+# Person 2 component policy. Person 3 coordinates deployment/shared params integration.
+phase3_observability:
+  job_name: interview-backend
+  backend_target: backend:8000
+  metrics_path: /metrics
+  scrape_interval: 5s
+  scrape_timeout: 4s
+  evaluation_interval: 5s
+  sample_limit: 2000
+  label_limit: 8
+  rule_group: interview-monitoring
+  telemetry_degraded_for: 2m
+  drift_detected_for: 1m
+  target_down_for: 1m
+  assessment_stale_for: 2m
+  assessment_max_age_seconds: 120
+  grafana_refresh: 5s
+  dashboard_poll_seconds: 5
+  minimum_sample_size: 30
+  rate_interval: 1m
+  grafana_datasource_uid: interview-prometheus
+  grafana_datasource_name: Interview Prometheus
+  grafana_datasource_url: http://prometheus:9090
+  grafana_datasource_environment: INTERVIEW_PROMETHEUS_URL
+  grafana_dashboard_uid: interview-phase3
+  grafana_dashboard_title: Interview Assistant · Operations
+  grafana_folder: Interview Assistant
+  grafana_admin_url: http://localhost:8502
+  prometheus_retention_time: 30d
+  prometheus_data_path: /prometheus
+  grafana_data_path: /var/lib/grafana
+  grafana_admin_password_file: /run/secrets/grafana_admin_password
+  container_rules_path: /etc/prometheus/alerts.yml
+  container_targets_path: /etc/prometheus/targets/backend.yml
+  scrape_credentials_file: /run/secrets/mlops_admin_token
+  container_dashboard_path: /var/lib/grafana/dashboards
+  outputs:
+    prometheus: prometheus.yml
+    targets: targets/backend.yml
+    alerts: alerts.yml
+    rule_tests: alerts.test.yml
+    datasource: ../grafana/provisioning/datasources/prometheus.yml
+    provider: ../grafana/provisioning/dashboards/interview.yml
+    dashboard: ../grafana/dashboards/interview-monitoring.json
+    grafana_ini: ../grafana/grafana.ini
+  validation:
+    promtool_path: /tmp/person2-stage2-tools/promtool
+    expected_promtool_version: 3.5.0
+    work_dir: /tmp/person2-stage2-validation
+    prometheus_path: /tmp/person2-stage2-tools/prometheus
+    python_path: /tmp/person2-m2-venv/bin/python
+    metrics_script: ../../src/monitoring/metrics_demo.py
+    metrics_params: ../../src/monitoring/demo_params/params.yaml
+    bind_host: 127.0.0.1
+    port: 0
+    timeout_seconds: 30
+    poll_seconds: 0.2
+    shutdown_timeout_seconds: 5

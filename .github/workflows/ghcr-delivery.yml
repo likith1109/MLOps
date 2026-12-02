@@ -67,17 +67,24 @@ jobs:
           build_context=$(mktemp -d "$RUNNER_TEMP/image-context.XXXXXX")
           git archive "$SOURCE_SHA" \
             .dockerignore params.yaml requirements-api.txt requirements-inference.txt \
+            requirements-phase3-monitoring.txt \
             frontend/Dockerfile frontend/requirements.txt frontend/__init__.py \
             frontend/app.py frontend/api_client.py frontend/config.py \
-            frontend/question_bank.py frontend/params.yaml frontend/questions.yaml \
+            frontend/question_bank.py frontend/components.py frontend/future.py \
+            frontend/pages.py frontend/practice.py frontend/theme.py \
+            frontend/navigation.py frontend/session.py \
+            frontend/.streamlit/config.toml frontend/params.yaml frontend/questions.yaml \
             mlops_dashboard/Dockerfile mlops_dashboard/requirements.txt \
             mlops_dashboard/__init__.py mlops_dashboard/app.py mlops_dashboard/views.py \
             mlops_dashboard/api_client.py mlops_dashboard/config.py mlops_dashboard/params.yaml \
             src/__init__.py src/api/__init__.py src/api/Dockerfile src/api/app.py \
-            src/api/model_runtime.py src/api/container.py \
+            src/api/model_runtime.py src/api/model_management.py src/api/monitoring_binding.py \
+            src/api/monitoring_routes.py src/api/demo.py src/api/container.py \
+            src/governance/registry_sync.py src/governance/store.py \
+            src/monitoring \
             src/inference/__init__.py src/inference/predict.py \
             src/utils/__init__.py src/utils/phase2_common.py \
-            src/features/__init__.py src/models/__init__.py \
+            src/features/__init__.py src/models/__init__.py src/models/phase3 \
             | tar -xf - -C "$build_context"
           docker build --pull --file "$build_context/$DOCKERFILE" --tag "$IMAGE" \
             --label "org.opencontainers.image.source=https://github.com/${REPOSITORY}" \

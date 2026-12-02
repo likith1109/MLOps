@@ -73,15 +73,14 @@ docker compose -f compose.yaml up -d --wait --wait-timeout 120
 If overriding `COMPOSE_BACKEND_UID`/`GID` away from `10001:10001`, ensure named volume ownership matches the chosen UID/GID.
 
 ### Monitoring Profile (`prometheus` + `grafana`)
-`prometheus` and `grafana` are gated behind the Compose `monitoring` profile:
+`prometheus` and `grafana` are gated behind the Compose `monitoring` profile and mount Person 2's configurations from `monitoring/prometheus/` and `monitoring/grafana/` read-only, with Docker Compose secrets providing `/run/secrets/mlops_admin_token` and `/run/secrets/grafana_admin_password` from `MLOPS_ADMIN_TOKEN` and `GF_SECURITY_ADMIN_PASSWORD`:
 
 ```bash
+export MLOPS_ADMIN_TOKEN="<your-admin-token>"
 export GF_SECURITY_ADMIN_PASSWORD="<your-grafana-admin-password>"
 docker compose -f compose.yaml --profile monitoring config --quiet
 docker compose -f compose.yaml --profile monitoring up -d
 ```
-
-**Important integration note:** Person 2's Prometheus scrape configuration (`monitoring/prometheus/`) and Grafana provisioning/dashboards (`monitoring/grafana/`) have not yet been merged into `phase-3-integration`. No placeholder config files or empty `monitoring/` bind mounts are created in `compose.yaml`. Once Person 2's `monitoring/` directory is merged and verified, mount those read-only paths into `prometheus` and `grafana`.
 
 ## 5. GHCR Images & CI/CD
 

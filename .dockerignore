@@ -64,6 +64,7 @@ wandb
 # Public API runtime only. Private bundles remain excluded and are mounted at run time.
 !requirements-api.txt
 !requirements-inference.txt
+!requirements-phase3-monitoring.txt
 !params.yaml
 !src/
 !src/__init__.py
@@ -71,8 +72,17 @@ wandb
 !src/api/__init__.py
 !src/api/app.py
 !src/api/model_runtime.py
+!src/api/model_management.py
+!src/api/monitoring_binding.py
+!src/api/monitoring_routes.py
+!src/api/demo.py
 !src/api/container.py
 !src/api/Dockerfile
+!src/governance/
+!src/governance/registry_sync.py
+!src/governance/store.py
+!src/monitoring/
+!src/monitoring/*.py
 !src/inference/
 !src/inference/__init__.py
 !src/inference/predict.py
@@ -83,3 +93,5 @@ wandb
 !src/features/__init__.py
 !src/models/
 !src/models/__init__.py
+!src/models/phase3/
+!src/models/phase3/*.py

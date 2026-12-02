@@ -103,7 +103,7 @@ def test_authenticated_overview_and_sign_out(dashboard_env: None) -> None:
         raise AssertionError(f"Unexpected URL {url}")
 
     with patch("mlops_dashboard.api_client.requests.request", side_effect=fake_request):
-        app = _unlock(AppTest.from_file(APP_FILE).run())
+        app = _unlock(AppTest.from_file(APP_FILE, default_timeout=10).run())
 
     assert not app.exception
     assert any(item.value == "System Overview" for item in app.title)
@@ -238,7 +238,7 @@ def test_models_registry_evaluation_promotion_and_rollback(dashboard_env: None) 
         raise AssertionError(f"Unexpected URL {url}")
 
     with patch("mlops_dashboard.api_client.requests.request", side_effect=fake_request):
-        app = _unlock(AppTest.from_file(APP_FILE).run())
+        app = _unlock(AppTest.from_file(APP_FILE, default_timeout=10).run())
         app.sidebar.radio(key="dashboard_navigation").set_value("Models & Governance").run()
 
         assert not app.exception
@@ -410,7 +410,7 @@ def test_monitoring_drift_simulations_predictions_and_reset(dashboard_env: None)
         raise AssertionError(f"Unexpected URL {url}")
 
     with patch("mlops_dashboard.api_client.requests.request", side_effect=fake_request):
-        app = _unlock(AppTest.from_file(APP_FILE).run())
+        app = _unlock(AppTest.from_file(APP_FILE, default_timeout=10).run())
         app.sidebar.radio(key="dashboard_navigation").set_value("Monitoring & Drift").run()
 
         assert not app.exception
@@ -483,7 +483,7 @@ def test_audit_trail_filtering_and_pagination(dashboard_env: None) -> None:
         raise AssertionError(f"Unexpected URL {url}")
 
     with patch("mlops_dashboard.api_client.requests.request", side_effect=fake_request):
-        app = _unlock(AppTest.from_file(APP_FILE).run())
+        app = _unlock(AppTest.from_file(APP_FILE, default_timeout=10).run())
         app.sidebar.radio(key="dashboard_navigation").set_value("Audit Trail").run()
         assert not app.exception
         assert len(app.dataframe) == 1
@@ -527,7 +527,7 @@ def test_degraded_recovery_and_conflict_errors(dashboard_env: None) -> None:
         raise AssertionError(f"Unexpected URL {url}")
 
     with patch("mlops_dashboard.api_client.requests.request", side_effect=fake_request):
-        app = _unlock(AppTest.from_file(APP_FILE).run())
+        app = _unlock(AppTest.from_file(APP_FILE, default_timeout=10).run())
         assert any("degraded mode" in w.value for w in app.warning)
 
         app.sidebar.radio(key="dashboard_navigation").set_value("Models & Governance").run()

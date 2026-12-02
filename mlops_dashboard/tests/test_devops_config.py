@@ -55,13 +55,18 @@ def test_compose_services_ports_profiles_and_security() -> None:
     assert dash["depends_on"]["backend"]["condition"] == "service_healthy"
     assert dash["environment"]["BACKEND_URL"] == "http://backend:8000"
 
-    # Prometheus and Grafana stay gated behind monitoring profile with no fake ./monitoring mounts.
+    # Prometheus and Grafana stay gated behind monitoring profile and mount Person 2's configs.
     for mon_svc in ("prometheus", "grafana"):
         assert services[mon_svc]["profiles"] == ["monitoring"]
-        for vol in services[mon_svc]["volumes"]:
-            assert not str(vol).startswith("./monitoring")
+    assert "./monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro" in services["prometheus"]["volumes"]
+    assert "./monitoring/grafana/grafana.ini:/etc/grafana/grafana.ini:ro" in services["grafana"]["volumes"]
+    assert "mlops_admin_token" in services["prometheus"]["secrets"]
+    assert "grafana_admin_password" in services["grafana"]["secrets"]
+    assert "mlops_admin_token" in data["secrets"]
+    assert "grafana_admin_password" in data["secrets"]
 
     grafana_env = services["grafana"]["environment"]
+    assert grafana_env["INTERVIEW_PROMETHEUS_URL"] == "http://prometheus:9090"
     assert grafana_env["GF_AUTH_ANONYMOUS_ENABLED"] == "false"
     assert grafana_env["GF_USERS_ALLOW_SIGN_UP"] == "false"
 
@@ -152,6 +157,19 @@ def test_workflows_dockerignore_and_delivery_allowlist_consistent() -> None:
     for rel in runtime_files:
         assert rel in delivery_text
         assert f"!{rel}" in dockerignore_text
+    for phase3_rel in (
+        "requirements-phase3-monitoring.txt",
+        "src/api/model_management.py",
+        "src/api/monitoring_binding.py",
+        "src/api/monitoring_routes.py",
+        "src/governance/store.py",
+        "src/monitoring",
+        "src/models/phase3",
+        "frontend/components.py",
+        "frontend/.streamlit/config.toml",
+    ):
+        assert phase3_rel in delivery_text
+        assert f"!{phase3_rel}" in dockerignore_text
     assert "mlops_dashboard/tests" not in delivery_text
 
 
@@ -172,11 +190,18 @@ def test_dashboard_client_against_live_asgi_backend_contract(
 
     monkeypatch.setenv("MLOPS_ADMIN_TOKEN", "asgi-test-admin-token")
     monkeypatch.setenv("MLOPS_DASHBOARD_ACCESS_TOKEN", "asgi-test-gate-token")
+    monkeypatch.setenv("MLOPS_ADMIN_SERVICE_ID", "asgi-test-dashboard-service")
+    monkeypatch.setenv("MLOPS_GOVERNANCE_DB", str(tmp_path / "governance.sqlite3"))
+    monkeypatch.delenv("INTERVIEW_MODEL_CATALOG", raising=False)
+    monkeypatch.delenv("MLOPS_MONITORING_PARAMS", raising=False)
     dash_settings = load_settings(ROOT / "mlops_dashboard/params.yaml")
     client = BackendAPIClient(dash_settings)
 
     api_settings = replace(read_settings(), bundle=tmp_path / "missing-bundle")
     with TestClient(create_app(api_settings)) as asgi_client:
+        # Unauthenticated admin route must fail closed with HTTP 401.
+        assert asgi_client.get("/models/active").status_code == 401
+
         def route_to_asgi(method: str, url: str, **kwargs: Any) -> requests.Response:
             path = url.removeprefix(dash_settings.backend_url)
             resp = asgi_client.request(
@@ -200,7 +225,13 @@ def test_dashboard_client_against_live_asgi_backend_contract(
             assert model_info_err.value.status_code == 503
             assert model_info_err.value.code == "model_unavailable"
 
-            with pytest.raises(DashboardAPIError) as unmerged_err:
-                client.get_active_model()
-            assert unmerged_err.value.status_code == 404
-            assert unmerged_err.value.endpoint_unavailable is True
+            active = client.get_active_model()
+            assert active["model_version"] is None
+            assert active["model_ready"] is False
+
+            catalog = client.list_models()
+            assert catalog["models"][0]["model_version"] == "1.0.0"
+
+            audit = client.get_governance_audit()
+            assert audit["items"] == []
+            assert audit["total"] == 0

@@ -35,6 +35,8 @@ jobs:
             dockerfile: frontend/Dockerfile
           - component: backend
             dockerfile: src/api/Dockerfile
+          - component: mlops-dashboard
+            dockerfile: mlops_dashboard/Dockerfile
     steps:
       - name: Check out the exact CI-tested main commit
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -68,6 +70,9 @@ jobs:
             frontend/Dockerfile frontend/requirements.txt frontend/__init__.py \
             frontend/app.py frontend/api_client.py frontend/config.py \
             frontend/question_bank.py frontend/params.yaml frontend/questions.yaml \
+            mlops_dashboard/Dockerfile mlops_dashboard/requirements.txt \
+            mlops_dashboard/__init__.py mlops_dashboard/app.py mlops_dashboard/views.py \
+            mlops_dashboard/api_client.py mlops_dashboard/config.py mlops_dashboard/params.yaml \
             src/__init__.py src/api/__init__.py src/api/Dockerfile src/api/app.py \
             src/api/model_runtime.py src/api/container.py \
             src/inference/__init__.py src/inference/predict.py \

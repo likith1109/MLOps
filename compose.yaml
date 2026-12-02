@@ -11,10 +11,23 @@ services:
     environment:
       # Same configured relative path is used as the mount target and API override.
       INTERVIEW_MODEL_BUNDLE: ${COMPOSE_MODEL_BUNDLE:?Set COMPOSE_MODEL_BUNDLE to the verified bundle directory under artifacts/phase2}
+      INTERVIEW_MODEL_CATALOG: ${INTERVIEW_MODEL_CATALOG:-}
+      MLOPS_GOVERNANCE_DB: ${MLOPS_GOVERNANCE_DB:-/runtime/governance/governance.sqlite3}
+      MLOPS_MONITORING_DB: ${MLOPS_MONITORING_DB:-/runtime/monitoring/predictions.sqlite3}
+      MLOPS_REFERENCE_DIR: ${MLOPS_REFERENCE_DIR:-/runtime/monitoring/references}
+      MLOPS_ADMIN_TOKEN: ${MLOPS_ADMIN_TOKEN:-}
+      MLOPS_ADMIN_SERVICE_ID: ${MLOPS_ADMIN_SERVICE_ID:-mlops-dashboard-service}
+      WANDB_API_KEY: ${WANDB_API_KEY:-}
+      WANDB_BASE_URL: ${WANDB_BASE_URL:-https://api.forge.coreweave.com}
+      WANDB_ENTITY: ${WANDB_ENTITY:-}
+      WANDB_PROJECT: ${WANDB_PROJECT:-interview-assistant-phase2}
+      WANDB_REGISTRY_MODEL: ${WANDB_REGISTRY_MODEL:-aroramahek21-r-v-c-e-org/wandb-registry-model/interview-answer-quality}
     volumes:
       # Short syntax applies private SELinux relabeling through the bind API.
       # Check the dedicated source directory exists before recreating backend.
       - "./${COMPOSE_MODEL_BUNDLE:?Set COMPOSE_MODEL_BUNDLE}:/app/${COMPOSE_MODEL_BUNDLE:?Set COMPOSE_MODEL_BUNDLE}:ro,Z"
+      - "governance_data:/runtime/governance"
+      - "monitoring_data:/runtime/monitoring"
     healthcheck:
       # Liveness alone is insufficient: do not start the UI with an unavailable model.
       test: ["CMD", "python", "-c", "import json, urllib.request; from src.api.app import read_settings; r = urllib.request.urlopen(f'http://127.0.0.1:{read_settings().port}/health', timeout=3); assert json.load(r)['model_ready'] is True"]
@@ -28,6 +41,7 @@ services:
       - no-new-privileges:true
     cap_drop:
       - ALL
+
   frontend:
     image: interview-frontend:local
     build:
@@ -48,3 +62,89 @@ services:
       - no-new-privileges:true
     cap_drop:
       - ALL
+
+  mlops-dashboard:
+    image: interview-mlops-dashboard:local
+    build:
+      context: .
+      dockerfile: mlops_dashboard/Dockerfile
+    ports:
+      - "127.0.0.1:8502:8502"
+    environment:
+      BACKEND_URL: http://backend:8000
+      BACKEND_TIMEOUT_SECONDS: ${COMPOSE_BACKEND_TIMEOUT_SECONDS:-15}
+      # Fail-closed inside mlops_dashboard.config if either required secret is absent.
+      MLOPS_ADMIN_TOKEN: ${MLOPS_ADMIN_TOKEN:-}
+      MLOPS_DASHBOARD_ACCESS_TOKEN: ${MLOPS_DASHBOARD_ACCESS_TOKEN:-}
+      GRAFANA_URL: ${GRAFANA_URL:-http://localhost:3000}
+      PROMETHEUS_URL: ${PROMETHEUS_URL:-http://localhost:9090}
+      WANDB_DASHBOARD_URL: ${WANDB_DASHBOARD_URL:-}
+      WANDB_REGISTRY_MODEL: ${WANDB_REGISTRY_MODEL:-aroramahek21-r-v-c-e-org/wandb-registry-model/interview-answer-quality}
+    depends_on:
+      backend:
+        condition: service_healthy
+    init: true
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+
+  # Monitoring infrastructure uses the explicit `monitoring` profile until Person 2's
+  # Prometheus scrape rules and Grafana provisioning files are merged into the branch.
+  prometheus:
+    image: prom/prometheus:v2.55.1
+    profiles: ["monitoring"]
+    ports:
+      - "127.0.0.1:9090:9090"
+    volumes:
+      - "prometheus_data:/prometheus"
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--tries=1", "--spider", "http://127.0.0.1:9090/-/healthy"]
+      interval: 15s
+      timeout: 5s
+      start_period: 15s
+      retries: 3
+    init: true
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+
+  grafana:
+    image: grafana/grafana:11.3.1
+    profiles: ["monitoring"]
+    ports:
+      - "127.0.0.1:3000:3000"
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GF_SECURITY_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GF_SECURITY_ADMIN_PASSWORD:-}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+    volumes:
+      - "grafana_data:/var/lib/grafana"
+    depends_on:
+      prometheus:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--tries=1", "--spider", "http://127.0.0.1:3000/api/health"]
+      interval: 15s
+      timeout: 5s
+      start_period: 20s
+      retries: 3
+    init: true
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+
+volumes:
+  governance_data:
+  monitoring_data:
+  prometheus_data:
+  grafana_data:

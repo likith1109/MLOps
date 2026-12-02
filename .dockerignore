@@ -20,6 +20,17 @@
 !frontend/params.yaml
 !frontend/questions.yaml
 
+# Separate MLOps dashboard public runtime files only (no tests or secrets).
+!mlops_dashboard/
+!mlops_dashboard/Dockerfile
+!mlops_dashboard/requirements.txt
+!mlops_dashboard/__init__.py
+!mlops_dashboard/app.py
+!mlops_dashboard/views.py
+!mlops_dashboard/api_client.py
+!mlops_dashboard/config.py
+!mlops_dashboard/params.yaml
+
 # Explicit exclusions document sensitive/heavy paths (also covered by **).
 **/.git
 **/.venv
